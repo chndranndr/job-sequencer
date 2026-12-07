@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { Job, JobStage } from "../shared.js";
+import type { Job, JobStage, VisaCategory } from "../shared.js";
 import { jobSourceLabel, type Settings } from "../shared.js";
 import { AgentPane } from "./agent.js";
 import { trackerHref } from "./hash.js";
@@ -12,9 +12,29 @@ const sortableColumns: Array<{ key: PatternSortKey; label: string }> = [
   { key: "sig", label: "SIG" },
   { key: "fit", label: "FIT" },
   { key: "age", label: "AGE" },
+  { key: "visa", label: "VISA" },
   { key: "fx", label: "FX" },
   { key: "src", label: "SRC" },
 ];
+
+function visaLabel(visa: VisaCategory | null | undefined) {
+  return visa ? `C${visa.category}` : "—";
+}
+
+function visaTone(visa: VisaCategory | null | undefined) {
+  if (!visa) return "visa-unk";
+  return visa.category === 1 ? "visa-c1" : "visa-c2";
+}
+
+function visaTooltip(visa: VisaCategory | null | undefined) {
+  if (!visa) return "VISA: Unknown employer category — ask the recruiter if this employer is Category 1 or 2";
+  const date = visa.checkedAt.slice(0, 10);
+  if (visa.basis === "jpx_listed") {
+    return `VISA: Category ${visa.category} — listed on a Japanese stock exchange (JPX import, checked ${date})`;
+  }
+  const detail = visa.note ? `: ${visa.note}` : "";
+  return `VISA: Category ${visa.category} — confirmed by you${detail} (checked ${date})`;
+}
 
 function patternEmptyCopy(filter: JobStage | "all", total: number) {
   switch (filter) {
@@ -108,7 +128,7 @@ export function PatternView({
               {ranked ? `Show Recommended (${ranked})` : `Show all (${jobs.length})`}
             </button>
           )}
-        </div> : <table className="tracker" aria-label="Job pattern: SIG keyword signal, FIT score, AGE inbox days, FX workflow stage, SRC job source">
+        </div> : <table className="tracker" aria-label="Job pattern: SIG keyword signal, FIT score, AGE inbox days, VISA Japan employer category, FX workflow stage, SRC job source">
           <thead><tr>
             <th scope="col">ROW</th>
             {sortableColumns.map(({ key, label }) => <th key={key} scope="col" aria-sort={sortKey === key ? sortDirection : "none"} className="sortable">
@@ -121,6 +141,7 @@ export function PatternView({
               const fitValue = Number.isFinite(job.score) ? String(job.score) : "—";
               const fitWidth = Number.isFinite(job.score) ? Math.max(0, Math.min(100, job.score)) : 0;
               const age = inboxAgeDays(job.first_seen_at, now);
+              const visaText = visaLabel(job.visa_category);
               const source = jobSourceLabel(job.source, settings?.customSources ?? []);
               return <tr key={job.id} className={`${running && index === playIndex % visible.length ? "playhead" : ""} ${job.stage === "Selected" ? "sel" : ""}`} onClick={() => navigate(trackerHref("sample", job.id))}>
                 <td className="hex">{rowHex(index)}</td>
@@ -128,6 +149,7 @@ export function PatternView({
                 <td className="signal" title={signal === "FIT" ? "SIG: no fixed keyword matched" : `SIG: ${signal} keyword match`} aria-label={`SIG ${signal}`}>{signal}</td>
                 <td className="fit" title={`FIT: ${fitValue} out of 100`} aria-label={`FIT score ${fitValue} out of 100`}>{fitValue} <span className="fit-spark" aria-hidden="true"><i style={{ width: `${fitWidth}%` }} /></span></td>
                 <td className="age" title="AGE: days since this job first entered the inbox" aria-label={`AGE ${age} days`}>{age}d</td>
+                <td className={visaTone(job.visa_category)} title={visaTooltip(job.visa_category)} aria-label={`VISA ${job.visa_category ? `Category ${job.visa_category.category}` : "unknown"}`}>{visaText}</td>
                 <td className={stageTone(job.stage)} title={`FX: workflow stage ${job.stage}`} aria-label={`FX ${job.stage}`}>{job.stage.toUpperCase()}</td>
                 <td className="hex" title={`SRC: ${source}`} aria-label={`SRC ${source}`}>{source}</td>
               </tr>;

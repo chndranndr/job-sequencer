@@ -388,7 +388,7 @@ export function selectRelevantProjects(projects: StructuredProfile["projects"], 
   // ponytail: keyword taxonomy is deliberately small; expand only for observed false positives.
   const filteredEntries = shouldFilterDomainMismatch ? entries.filter(entry => ![...relevanceTokens(`${entry.name} ${entry.role} ${entry.description}`)].some(token => gameRenderingSignals.has(token))) : entries;
   const relevantEntries = filteredEntries.length ? filteredEntries : entries;
-  const ranked = relevantEntries.map((entry, index) => ({ entry, index: entries.indexOf(entry), score: overlapScore(`${entry.name} ${entry.role} ${entry.description}`, jobText, roleEmphasis) })).sort((left, right) => right.score - left.score || left.index - right.index);
+  const ranked = relevantEntries.map(entry => ({ entry, index: entries.indexOf(entry), score: overlapScore(`${entry.name} ${entry.role} ${entry.description}`, jobText, roleEmphasis) })).sort((left, right) => right.score - left.score || left.index - right.index);
   const relevant = ranked.some(item => item.score > 0) ? ranked.filter(item => item.score > 0) : ranked;
   // ponytail: keep four projects so the validated CV remains two pages.
   return relevant.slice(0, 4).map(item => item.entry);

@@ -66,6 +66,9 @@ export function isJobSource(value: unknown): value is BuiltInJobSource {
   return typeof value === "string" && (jobSourceKeys as readonly string[]).includes(value);
 }
 
+export const visaCategoryFilters = ["any", "prefer_c1_c2", "only_c1_c2", "only_c1"] as const;
+export type VisaCategoryFilter = (typeof visaCategoryFilters)[number];
+
 export type SearchHit = {
   source: JobSource;
   sourceId: string;
@@ -74,6 +77,7 @@ export type SearchHit = {
   company?: string;
   location?: string;
   postedAt?: string;
+  visaCategory?: VisaCategory | null;
 };
 
 export type CustomJsonParser = {
@@ -119,6 +123,7 @@ export type Criteria = {
   excludeKeywords: string[];
   employmentTypes: string[];
   maxJobsPerRun: number;
+  visaCategoryFilter?: VisaCategoryFilter;
 };
 
 export type SearchGoal = {
@@ -312,6 +317,15 @@ export function effectiveCvPages(settings: Pick<Settings, "cvPages">, direction:
   return direction.cvPagesOverride ?? settings.cvPages;
 }
 
+export type VisaCategoryBasis = "jpx_listed" | "user_confirmed";
+
+export type VisaCategory = {
+  category: 1 | 2;
+  basis: VisaCategoryBasis;
+  checkedAt: string;
+  note: string;
+};
+
 export type Job = {
   id: string;
   source_id: string;
@@ -347,6 +361,7 @@ export type Job = {
   follow_up_context?: FollowUpContext | null;
   generation_direction?: GenerationDirection;
   outcome?: string | null;
+  visa_category?: VisaCategory | null;
 };
 
 export type InterviewMessage = {
@@ -362,8 +377,10 @@ export type FollowUpContext = {
   tone: string;
 };
 
-export type RunStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled" | "timed_out";
-export type RunWorkflow = "scrape" | "generate" | "interview" | "follow_up" | "manual_import" | "profile_import" | "test";
+export const runStatuses = ["queued", "running", "succeeded", "failed", "cancelled", "timed_out"] as const;
+export type RunStatus = (typeof runStatuses)[number];
+export const runWorkflows = ["scrape", "generate", "interview", "follow_up", "manual_import", "profile_import", "test"] as const;
+export type RunWorkflow = (typeof runWorkflows)[number];
 
 export type TrajectoryEventKind = "system" | "user" | "assistant" | "thinking" | "tool_call" | "tool_update" | "tool_result" | "lifecycle" | "error";
 

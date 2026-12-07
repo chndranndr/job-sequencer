@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { z } from "zod";
-import { createEmptyProfile, defaultSourceMaxAgeDays, jobSourceKeys, type Criteria, type Settings, type SourceMaxAgeDays, type StructuredProfile } from "../shared.js";
+import { createEmptyProfile, defaultSourceMaxAgeDays, jobSourceKeys, visaCategoryFilters, type Criteria, type Settings, type SourceMaxAgeDays, type StructuredProfile } from "../shared.js";
 
 export type { Criteria, Settings } from "../shared.js";
 
@@ -94,6 +94,7 @@ export const CriteriaSchema = z.object({
   excludeKeywords: list(50),
   employmentTypes: list(10),
   maxJobsPerRun: z.number().int().min(1).max(50),
+  visaCategoryFilter: z.enum(visaCategoryFilters).optional(),
 }).strict();
 
 const SettingsInputSchema = z.object({

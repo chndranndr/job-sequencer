@@ -403,7 +403,10 @@ function telemetrySourceStats(value: SearchSourceStats) {
 }
 
 function copyHit(hit: SearchHit): SearchHit {
-  return { ...hit };
+  return {
+    ...hit,
+    ...(hit.visaCategory ? { visaCategory: { ...hit.visaCategory } } : {}),
+  };
 }
 
 function copyAttempt(attempt: SearchAttempt): SearchAttempt {
@@ -441,14 +444,19 @@ export function includesCriterion(value: string, criterion: string) {
 }
 
 export function passesHardSearchConstraints(
-  hit: Pick<SearchHit, "title" | "company" | "location">,
+  hit: Pick<SearchHit, "title" | "company" | "location" | "visaCategory">,
   criteria: Criteria,
   posting?: string,
 ) {
   const locationEvidence = hit.location;
   const exclusionEvidence = normalizedHardText([hit.title, hit.company, posting].filter(Boolean).join(" "));
   if (criteria.excludeKeywords.some(keyword => includesHardCriterion(exclusionEvidence, keyword))) return false;
-  return !criteria.remoteOnly || isRemoteLocation(locationEvidence);
+  if (criteria.remoteOnly && !isRemoteLocation(locationEvidence)) return false;
+  if (criteria.visaCategoryFilter === "only_c1") return hit.visaCategory?.category === 1;
+  if (criteria.visaCategoryFilter === "only_c1_c2") {
+    return hit.visaCategory?.category === 1 || hit.visaCategory?.category === 2;
+  }
+  return true;
 }
 
 function isDiscoveryCandidate(hit: SearchHit, criteria: Criteria) {

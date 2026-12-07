@@ -11,7 +11,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { fauxAssistantMessage, fauxProvider, type ImageContent } from "@earendil-works/pi-ai";
 import { createAgentSearchTools, type AgentSearchTools } from "./search/tools.js";
-import { createScrapeTools, type ScrapeTools } from "./scrape.js";
+import { type ScrapeTools } from "./scrape.js";
 import { createSourceRegistry, type SourceRegistry } from "./source-plugins.js";
 import type { Settings } from "./config.js";
 import { jobSourceLabel, type CustomJobSource, type JobSource, type TrajectoryEventInput, type TrajectoryRecorder } from "../shared.js";

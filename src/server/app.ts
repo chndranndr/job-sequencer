@@ -68,7 +68,7 @@ import {
   type InterviewDocumentContext,
   type InterviewExecutor,
 } from "./interview.js";
-import { type FollowUpContext, type InterviewMessage, type StructuredProfile } from "../shared.js";
+import { type InterviewMessage, type StructuredProfile } from "../shared.js";
 import { deriveRunTrajectoryObservability, sanitizeTrajectoryEvent } from "../trajectory.js";
 import { createRestrictedGenerationSession, getAvailablePiModels, runBoundedPi, type PiModelOption } from "./pi.js";
 import { InterviewSessionPool, type InterviewSessionFactory } from "./interview-sessions.js";

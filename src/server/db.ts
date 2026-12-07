@@ -2,9 +2,10 @@ import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { advancedStages, jobStages, type JobStage } from "./stages.js";
+import { advancedStages, type JobStage } from "./stages.js";
 import { assertStageTransition, defaultGenerationDirection, type FollowUpContext, type GenerationDirection, type InterviewMessage, type Job, type Rank, type Run, type RunStatus, type TaskEventPayload, type TrajectoryEvent, type TrajectoryEventInput, type TrajectoryRecorder } from "../shared.js";
 import { redactTelemetryText } from "../trajectory.js";
+import { lookupVisaCategory } from "./company-registry.js";
 import type { ScrapeResult } from "./scrape.js";
 
 const schema = `PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;
@@ -18,7 +19,8 @@ CREATE TABLE IF NOT EXISTS migrations (version INTEGER PRIMARY KEY, applied_at T
 CREATE TABLE IF NOT EXISTS search_attempts (id TEXT PRIMARY KEY, run_id TEXT, source TEXT NOT NULL, query TEXT NOT NULL, location TEXT NOT NULL DEFAULT '', intent TEXT, status TEXT NOT NULL CHECK(status IN ('completed','failed','rejected')), result_count INTEGER NOT NULL DEFAULT 0, raw_hits INTEGER, unique_result_count INTEGER NOT NULL DEFAULT 0, promising_result_count INTEGER NOT NULL DEFAULT 0, duplicate_count INTEGER NOT NULL DEFAULT 0, latency_ms REAL, error TEXT, created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS search_attempts_run_idx ON search_attempts(run_id);
 CREATE INDEX IF NOT EXISTS search_attempts_source_query_idx ON search_attempts(source, query);
-CREATE INDEX IF NOT EXISTS search_attempts_created_at_idx ON search_attempts(created_at);`;
+CREATE INDEX IF NOT EXISTS search_attempts_created_at_idx ON search_attempts(created_at);
+CREATE TABLE IF NOT EXISTS company_registry (company_key TEXT NOT NULL, basis TEXT NOT NULL CHECK(basis IN ('jpx_listed','user_confirmed')), name TEXT NOT NULL, category INTEGER NOT NULL CHECK(category IN (1,2)), note TEXT NOT NULL DEFAULT '', imported_at TEXT NOT NULL, PRIMARY KEY(company_key, basis));`;
 
 function ensureColumn(db: DatabaseSync, table: string, column: string, definition: string) {
   const columns = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
@@ -354,14 +356,19 @@ const jobSelect = `SELECT j.*, a.cv_template, a.cv_source, a.cv_pdf, a.cover_let
 export function listJobs(db: DatabaseSync, stages?: JobStage[]) {
   const selected = stages?.length ? stages : ["Recommended", "Selected", "Drafting", "Ready", "Applied", "Interview", "Offer"] as JobStage[];
   const marks = selected.map(() => "?").join(",");
-  return db.prepare(`${jobSelect} WHERE j.stage IN (${marks}) ORDER BY j.score DESC,j.first_seen_at DESC`).all(...selected).map((row) => mapJob(row as Record<string, unknown>));
+  return db.prepare(`${jobSelect} WHERE j.stage IN (${marks}) ORDER BY j.score DESC,j.first_seen_at DESC`).all(...selected).map((row) => {
+    const job = mapJob(row as Record<string, unknown>);
+    return { ...job, visa_category: lookupVisaCategory(db, job.company) };
+  });
 }
 
 export function getJob(db: DatabaseSync, id: string) { return db.prepare("SELECT * FROM jobs WHERE id=?").get(id); }
 
 export function getJobDetail(db: DatabaseSync, id: string) {
   const row = db.prepare(`${jobSelect} WHERE j.id=?`).get(id) as Record<string, unknown> | undefined;
-  return row ? mapJob(row) : undefined;
+  if (!row) return undefined;
+  const job = mapJob(row);
+  return { ...job, visa_category: lookupVisaCategory(db, job.company) };
 }
 
 function ensureJob(db: DatabaseSync, id: string) {
@@ -398,7 +405,7 @@ export function restoreJob(db: DatabaseSync, id: string, now = new Date().toISOS
 }
 
 export function updateJob(db: DatabaseSync, id: string, value: { notes?: string; stage?: JobStage; applicationNotes?: string }, now = new Date().toISOString()) {
-  const current = ensureJob(db, id);
+  ensureJob(db, id);
   if (value.stage) setJobStage(db, id, value.stage, now);
   db.prepare("UPDATE jobs SET notes=COALESCE(?,notes),updated_at=? WHERE id=?").run(value.notes ?? null, now, id);
   if (value.applicationNotes !== undefined) {

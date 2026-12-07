@@ -11,10 +11,9 @@ This index points to maintained evidence. Code and executable configuration desc
 ## Architecture and decisions
 
 - [README](../README.md): runtime topology, commands, authentication boundary, and operational safety.
-- The browser uses `src/tracker` plus `src/api.ts`; it must not import server internals.
-- The API uses `src/server` plus `src/shared.ts`; it must not import tracker components.
+- The browser uses `src/tracker` plus `src/api.ts`; the API uses `src/server` plus `src/shared.ts`.
 - Runtime state and generated personal artifacts stay in ignored local directories.
-- The deterministic boundary check is `npm run harness:check`.
+- `npm run harness:check` enforces the import boundary, debug-artifact, process-spawn, and documentation-link rules.
 - Job-source adapters, manifests, policy ledgers, and declarative custom-source resolution live in `src/server/source-plugins.ts`; built-in CLI and bounded public HTML adapters share the registry contract.
 
 ## Planning artifacts
@@ -25,12 +24,8 @@ Working plans and execution records are usually local-only and untracked. The pu
 
 ## Quality, evaluation, and reliability
 
-- `npm run check`: whitespace, TypeScript, documentation links, manifest, and architecture boundaries.
-- `npm test`: deterministic unit and integration suite.
-- `npm run eval`: representative golden-fixture and health-path evaluation without live providers.
-- `npm run smoke:browser`: real browser acceptance path with fixture services.
+- Commands are listed in [README verification commands](../README.md#verification-commands); CI runs `check`, `test`, and `eval` (`.github/workflows/ci.yml`).
 - `GET /health`: machine-readable startup signal.
-- `npm run doctor`: fail-fast local harness check; it does not rewrite tracked files.
 
 ## Security
 
@@ -41,7 +36,6 @@ Working plans and execution records are usually local-only and untracked. The pu
 
 ## Debt and deferred capabilities
 
-- GitHub Actions runs `npm run check`, `npm test`, and `npm run eval` on pushes and pull requests.
 - Observability is partial: workflow telemetry and JSON health are structured, while general request, error, and lifecycle logging is not complete.
 - Live-provider evaluation remains opt-in; deterministic fixtures are the default acceptance evidence.
 

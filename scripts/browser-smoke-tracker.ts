@@ -137,7 +137,7 @@ async function assertFailedAdaptiveFunnel(page: Page) {
 }
 
 const fakeRunner: CommandRunner = async () => ({ code: 0, stdout: "", stderr: "" });
-const generationRunner: CommandRunner = async (executable, args, _timeout, cwd) => {
+const generationRunner: CommandRunner = async (executable, _args, _timeout, cwd) => {
   if (executable === "lualatex") await writeFile(join(cwd!, "cv.pdf"), "pdf");
   if (executable === "xelatex") await writeFile(join(cwd!, "cover-letter.pdf"), "pdf");
   if (executable === "pdfinfo") return { code: 0, stdout: "Pages: 1\n", stderr: "" };

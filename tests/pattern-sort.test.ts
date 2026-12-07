@@ -79,3 +79,24 @@ test("pattern sorting compares AGE numerically", () => {
   assert.deepEqual(sortPatternJobs(jobs, "age", "ascending", NOW).map(({ id }) => id), ["two-days", "ten-days"]);
   assert.deepEqual(sortPatternJobs(jobs, "age", "descending", NOW).map(({ id }) => id), ["ten-days", "two-days"]);
 });
+
+test("pattern sorting orders VISA C1 -> C2 -> unknown and keeps unknown last in both directions", () => {
+  const c1 = { category: 1 as const, basis: "jpx_listed" as const, checkedAt: "2026-04-15T00:00:00.000Z", note: "" };
+  const c2 = { category: 2 as const, basis: "user_confirmed" as const, checkedAt: "2026-04-15T00:00:00.000Z", note: "HR" };
+  const jobs = [
+    job("unk-1", { visa_category: null }),
+    job("c2-1", { visa_category: c2 }),
+    job("c1-1", { visa_category: c1 }),
+    job("unk-2"),
+    job("c1-2", { visa_category: c1 }),
+  ];
+
+  assert.deepEqual(
+    sortPatternJobs(jobs, "visa", "ascending", NOW).map(({ id }) => id),
+    ["c1-1", "c1-2", "c2-1", "unk-1", "unk-2"],
+  );
+  assert.deepEqual(
+    sortPatternJobs(jobs, "visa", "descending", NOW).map(({ id }) => id),
+    ["c2-1", "c1-1", "c1-2", "unk-1", "unk-2"],
+  );
+});

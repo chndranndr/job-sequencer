@@ -141,7 +141,7 @@ test("interview stream endpoint streams live interviewer text and closes on done
     assert.equal(consumed.statusCode, 404);
 
     const job = (await app.inject({ url: `/api/jobs/${id}` })).json();
-    assert.deepEqual(job.interview_messages.map(({ role, content }: { role: string; content: string }) => content), ["Please begin.", "Hello from the other side of the table."]);
+    assert.deepEqual(job.interview_messages.map(({ content }: { content: string }) => content), ["Please begin.", "Hello from the other side of the table."]);
   } finally {
     await app.close();
     db.close();

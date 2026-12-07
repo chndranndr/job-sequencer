@@ -3,12 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "bin": {
+    "jobseq": "dist/server/cli/main.js"
+  },
   "engines": {
     "node": ">=24 <25"
   },
   "scripts": {
     "dev": "vite",
     "start": "node dist/server/server/start.js",
+    "jobseq": "node --import=tsx src/cli/main.ts",
     "build": "tsc -p tsconfig.server.json && vite build",
     "format": "git diff --check",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit",
@@ -24,7 +28,8 @@
     "smoke:browser": "node --import=tsx scripts/browser-smoke-tracker.ts",
     "smoke:browser:tracker": "node --import=tsx scripts/browser-smoke-tracker.ts",
     "test:vendor:freehire": "bun test --timeout 30000 vendor/ai-job-search-skills/freehire-search/cli/tests",
-    "live:scrape": "node --import=tsx scripts/live-scrape.ts"
+    "live:scrape": "node --import=tsx scripts/live-scrape.ts",
+    "companies:import": "node --import=tsx scripts/import-companies.ts"
   },
   "dependencies": {
     "@earendil-works/pi-ai": "0.99.2",

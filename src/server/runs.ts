@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import { classifyPiError, PiRunCancelledError, PiRunTimeoutError, type PiRunUsage } from "./pi.js";
 import { createTaskReporter, insertSearchAttempt, persistScrape } from "./db.js";
+import { lookupVisaCategory } from "./company-registry.js";
 import { createScrapeTools, hydrateScrapeResult, provenanceKey, ScrapeResultSchema, validateScrapeResult, type ScrapeResult, type ScrapeTools, type ScrapeToolsOptions } from "./scrape.js";
 import { runRankVerifier } from "./verifier.js";
 import type { Criteria, Settings } from "./config.js";
@@ -329,7 +330,23 @@ function adaptiveStateCriteria(criteria: Criteria, hints: ProfileSearchHints): C
 }
 
 function hasHardSearchConstraints(criteria: Criteria) {
-  return criteria.remoteOnly || criteria.excludeKeywords.length > 0;
+  return criteria.remoteOnly
+    || criteria.excludeKeywords.length > 0
+    || criteria.visaCategoryFilter === "only_c1"
+    || criteria.visaCategoryFilter === "only_c1_c2";
+}
+
+function visaFilterPromptInstruction(filter: Criteria["visaCategoryFilter"]) {
+  if (filter === "only_c1") {
+    return "Japan visa employer filter is set to ONLY Category 1 (hard constraint). Every search hit includes a trusted visaCategory field from the local company_registry (category 1, category 2, or null for unknown). Never guess or invent an employer's visa category. Only fetch details for and return candidates whose trusted visaCategory.category is 1.";
+  }
+  if (filter === "only_c1_c2") {
+    return "Japan visa employer filter is set to ONLY Category 1 or 2 (hard constraint). Every search hit includes a trusted visaCategory field from the local company_registry (category 1, category 2, or null for unknown). Never guess or invent an employer's visa category. Only fetch details for and return candidates whose trusted visaCategory.category is 1 or 2.";
+  }
+  if (filter === "prefer_c1_c2") {
+    return "Japan visa employer filter is set to PREFER Category 1 & 2 (soft preference). Every search hit includes a trusted visaCategory field from the local company_registry (category 1, category 2, or null for unknown). Never guess or invent an employer's visa category. Prioritize Category 1 and 2 employers when selecting detail fetches and ranking, while keeping strong unknown-category engineering roles eligible.";
+  }
+  return "";
 }
 
 function canonicalizeHardSearchJob(job: ScrapeResult["jobs"][number], evidence: ScrapeEvidence, criteria: Criteria) {
@@ -345,7 +362,7 @@ function canonicalizeHardSearchJob(job: ScrapeResult["jobs"][number], evidence: 
   };
 }
 
-function hardSearchJobs(jobs: ScrapeResult["jobs"], criteria: Criteria, evidence?: ReadonlyMap<string, ScrapeEvidence>) {
+function hardSearchJobs(jobs: ScrapeResult["jobs"], criteria: Criteria, evidence?: ReadonlyMap<string, ScrapeEvidence>, db?: DatabaseSync) {
   if (!hasHardSearchConstraints(criteria)) return { jobs, constraintRemoved: 0, missingEvidence: 0 };
   let constraintRemoved = 0;
   let missingEvidence = 0;
@@ -354,7 +371,11 @@ function hardSearchJobs(jobs: ScrapeResult["jobs"], criteria: Criteria, evidence
     if (!sourceEvidence) { missingEvidence += 1; return []; }
     if (criteria.remoteOnly && !sourceEvidence.location?.trim()) { missingEvidence += 1; return []; }
     if (criteria.excludeKeywords.length > 0 && !sourceEvidence.posting?.trim()) { missingEvidence += 1; return []; }
-    if (!passesHardSearchConstraints(sourceEvidence, criteria, sourceEvidence.posting)) { constraintRemoved += 1; return []; }
+    const company = sourceEvidence.company ?? job.company;
+    const checkedEvidence: ScrapeEvidence = sourceEvidence.visaCategory !== undefined
+      ? sourceEvidence
+      : { ...sourceEvidence, visaCategory: db && company ? lookupVisaCategory(db, company) : null };
+    if (!passesHardSearchConstraints(checkedEvidence, criteria, sourceEvidence.posting)) { constraintRemoved += 1; return []; }
     return [canonicalizeHardSearchJob(job, sourceEvidence, criteria)];
   });
   return { jobs: kept, constraintRemoved, missingEvidence };
@@ -464,6 +485,7 @@ export function createAgentSearchExecutor(dependencies: LiveAgentScrapeDependenc
         runId: context.runId,
         trajectory: context.trajectory,
         createSourceTools: makeSourceTools,
+        lookupVisaCategory: db ? (company) => lookupVisaCategory(db, company) : undefined,
         onSearchAttempt: db ? (attempt) => {
           try {
             insertSearchAttempt(db, {
@@ -506,6 +528,7 @@ export function createAgentSearchExecutor(dependencies: LiveAgentScrapeDependenc
       "Run one adaptive, bounded, profile-led job search for the supplied goal.",
       "The saved candidate profile is the primary discovery context. When preference fields are empty or incomplete, derive plausible role families, skills, markets, and work modes from it. Never invent or persist profile facts.",
       "Roles, locations, keywords, and employment types are optional preferences: use them to steer queries and ranking, not to refuse profile-compatible discovery. Excluded keywords and remote-only are hard constraints; keep them authoritative over model guesses and historical memory.",
+      ...(visaFilterPromptInstruction(criteria.visaCategoryFilter) ? [visaFilterPromptInstruction(criteria.visaCategoryFilter)] : []),
       "Before each discovery search, call inspectSearchState and follow its nextSearch recommendation when one is present. Complete the minSearchesPerSource floor for every enabled healthy source; a failed source is unavailable, not a reason to skip healthy sources.",
       "When nextSearch includes a page or cursor and the prior response hasMore, continue that productive query before inventing another variant. Otherwise use distinct, deterministic role, skill, or location variants and never repeat an equivalent source/query/location/page path.",
       "The harness enforces targetUniqueJobs, maxSearchCalls, maxSearchesPerSource, maxPagesPerQuery, maxQueryVariantsPerSource, result/time budgets, enabled-source boundaries, same-run provenance, and termination state.",
@@ -847,7 +870,7 @@ export class RunManager {
         result = validateScrapeResult(output.result, output.provenance, context.criteria.maxJobsPerRun, undefined, enabled);
         if (!output.hardFiltered) {
           const hardCriteria = effectiveSearchCriteria(context.criteria, deriveProfileSearchHints(context.profile, context.criteria));
-          const filtered = hardSearchJobs(result.jobs, hardCriteria, output.evidence);
+          const filtered = hardSearchJobs(result.jobs, hardCriteria, output.evidence, this.db);
           result = { jobs: filtered.jobs };
           if (filtered.constraintRemoved > 0) output.warnings = [...(output.warnings ?? []), `${filtered.constraintRemoved} job(s) removed by hard search preferences.`];
           if (filtered.missingEvidence > 0) output.warnings = [...(output.warnings ?? []), `${filtered.missingEvidence} job(s) skipped because the source returned no verifiable posting or location for hard-constraint checks.`];

@@ -7,20 +7,13 @@
 وَلَا تَقۡفُ مَا لَـيۡسَ لَـكَ بِهٖ عِلۡمٌ​ ؕ اِنَّ السَّمۡعَ وَالۡبَصَرَ وَالۡفُؤَادَ كُلُّ اُولٰۤٮِٕكَ كَانَ عَنۡهُ مَسۡـُٔوۡلًا‏ ٣٦
 Dan janganlah kamu mengikuti sesuatu yang tidak kamu ketahui. Karena pendengaran, penglihatan dan hati nurani, semua itu akan diminta pertanggungjawabannya.
 
-Job Sequencer is a local-first, single-user job-search dashboard. Keep it loopback-only, preserve manual approval gates, and never expose credentials or arbitrary shell access through the UI.
-
-## Source of truth
-
-- [Repository knowledge map](docs/index.md)
-- [Setup, runtime, and verification](README.md)
-- [Product intent](IDEA.md)
-- [Product requirements](docs/GREENFIELD_TYPESCRIPT_PI_JOB_SEARCH_PRD.md)
+Start from the [repository knowledge map](docs/index.md). Loopback-only serving, manual approval gates, import boundaries, and process-spawn limits are enforced by tests and `npm run check`; never weaken those checks to make a change pass.
 
 ## Commands
 
-Run `npm ci` for setup, `npm run dev` for the frontend, and `npm start` for a built API. Before handing off changes, run `npm run check` and the smallest relevant test. Use `npm run doctor` for the full local harness, `npm run eval` for deterministic acceptance fixtures, and preview cleanup with `npm run gc -- --dry-run`.
+Before handing off changes, run `npm run check` and the smallest relevant test.
 
-Do not run live provider or network checks unless the user explicitly requests them. Do not read `.env`, auth, credential, token, generated application, or personal runtime-data files.
+Do not run live provider or network checks unless the user explicitly requests them. Do not read `.env`, auth, credential, token, generated application, or personal runtime-data files (Claude Code blocks these in `.claude/settings.json`).
 
 When starting both frontend and backend:
 
@@ -91,7 +84,7 @@ Prefer code that is simple, explicit, cohesive, and consistent with the reposito
 * Use clear names and focused units.
 * Prefer straightforward control flow over cleverness.
 * Comments explain why, not what.
-* Leave no dead code, debug artifacts, unnecessary duplication, or unexplained TODOs.
+* Leave no unnecessary duplication or unexplained TODOs.
 
 ### Persist until resolved
 
@@ -110,25 +103,17 @@ If an approach fails, revise the hypothesis and continue.
 
 Never weaken tests or hide failures just to make the task pass.
 
-## Workflow
-
-For non-trivial work:
-
-1. Inspect relevant code and tests.
-2. Identify the actual behavioral requirement.
-3. Challenge assumptions and the proposed solution.
-4. Search for reusable code.
-5. Establish a failing test or reproducible case.
-6. Implement the smallest complete fix.
-7. Refactor only where useful.
-8. Run focused checks, then broader relevant validation.
-9. Review the final diff for unnecessary changes.
-10. Keep going until the task is genuinely complete.
-
 ## Verification
-
-Run relevant tests, type checks, linting, builds, and integration checks.
 
 Do not claim something passed unless it was actually run successfully.
 
 If full validation cannot be performed, state exactly what was and was not verified.
+
+## graphify
+
+- When graphify-out/graph.json exists, run `graphify query "<question>"` before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read already located. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- Dirty graphify-out/ files are expected after hooks or incremental updates; dirty graph files are not a reason to skip graphify. Only skip graphify if the task is about stale or incorrect graph output, or the user explicitly says not to use it.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` (Claude Code does this automatically at the end of each turn).
+- A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.

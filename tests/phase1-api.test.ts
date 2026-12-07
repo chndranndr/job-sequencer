@@ -134,7 +134,7 @@ test("profile import enqueues a run and returns the draft in the run summary", a
 
 test("cancelled runs persist no jobs and expose safe errors",async()=>{
   const dir=await mkdtemp(join(tmpdir(),"pjs-run-")); const db=openDatabase(":memory:");
-  const app=await buildServer({dataDir:dir,db,scrapeExecutor:async({signal})=>await new Promise((resolve,reject)=>{ signal.addEventListener("abort",()=>reject(Object.assign(new Error("private provider detail"),{name:"AbortError"})),{once:true}); })});
+  const app=await buildServer({dataDir:dir,db,scrapeExecutor:async({signal})=>await new Promise((_resolve,reject)=>{ signal.addEventListener("abort",()=>reject(Object.assign(new Error("private provider detail"),{name:"AbortError"})),{once:true}); })});
   try { const start=(await app.inject({method:"POST",url:"/api/scrape"})).json(); await app.inject({method:"POST",url:`/api/runs/${start.runId}/cancel`}); const done=await wait(app,start.runId); assert.equal(done.status,"cancelled"); assert.equal(done.error,"Scrape cancelled."); assert.equal((db.prepare("SELECT count(*) n FROM jobs").get() as any).n,0); }
   finally { await app.close(); db.close(); await rm(dir,{recursive:true,force:true}); }
 });
