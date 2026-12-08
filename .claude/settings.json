@@ -1,0 +1,33 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./**/*.env)",
+      "Read(./data/**)",
+      "Read(./artifacts/**)",
+      "Read(./auth/**)",
+      "Read(./**/auth.json)",
+      "Read(./**/credentials.*)",
+      "Read(./**/secrets.*)",
+      "Read(./**/token.json)",
+      "Read(./**/tokens.json)",
+      "Read(./**/*.pem)",
+      "Read(./**/*.key)",
+      "Read(./.pi-disabled/**)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "graphify update . >/dev/null 2>&1 || true",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

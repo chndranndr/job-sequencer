@@ -246,6 +246,38 @@ The canonical profile is `data/profile.json`. A legacy `data/profile.md` is pres
 
 After each successful document generation, PDF copies are also saved in `data/generated/<company>_<role>_<UTC-timestamp>-<unique-suffix>/`, for example `cv_example_engineer.pdf` and `cover_letter_example_engineer.pdf`. Open this folder directly in File Explorer to collect the PDFs. Each generation has its own folder, so revisions and matching job names never overwrite earlier exports. These are drafts until approved in the app. Existing documents are exported on their next successful generation; exports remain until manually deleted.
 
+## Japan visa employer category
+
+From **15 April 2026**, Japan's Immigration Services Agency (ISA) asks for **CEFR B2 language proof** (such as JLPT N2, BJT 400+, EJU Japanese 200+, JPT 525+, a Japanese degree, or 20+ years of residence) for Engineer/Specialist in Humanities/International Services (*Gijinkoku*) applications when **both** of these apply:
+
+1. The employer is **Category 3 or 4**.
+2. The role is **client-facing and uses that language** (interpreting, sales, customer service, guiding, and similar).
+
+Category 1 and 2 employers are not affected. PATTERN includes a sortable **VISA** column (`C1`, `C2`, or `—` for unknown, with unknown always sorted last) backed by a deterministic, local SQLite `company_registry` table. No model guesses categories and no network calls happen at runtime.
+
+### Import company data
+
+Download the JPX listed-issues CSV (UTF-8 or Shift_JIS from Excel) and/or maintain your own confirmed CSV (`company,category[,note]` where `category` is `1` or `2`):
+
+```bash
+npm run companies:import -- --jpx path/to/jpx-listed.csv --confirmed path/to/confirmed.csv
+```
+
+Options:
+- `--jpx <file>`: imports operating companies from the Japanese (`銘柄名`) or English (`Name (English)`, `Issue Name`) JPX file as Category 1, skipping ETFs, ETNs, REITs, infrastructure funds, and 出資証券. Re-importing replaces only previous JPX rows.
+- `--confirmed <file>`: imports manually confirmed Category 1 or 2 employers (`company,category[,note]`). Re-importing replaces only previous user-confirmed rows, and `user_confirmed` entries always override `jpx_listed` on conflict.
+- `--db <path>`: optional SQLite database path (defaults to `data/jobs.sqlite3`).
+
+Existing jobs pick up registry updates automatically on the next read (`GET /api/jobs` and `GET /api/jobs/:id`).
+
+### Matching rules and limitations
+
+- **Deterministic exact matching:** Names are NFKC-normalized, lowercased, stripped of Japanese legal forms (`株式会社`, `有限会社`, `合同会社`, `(株)`, etc.) and trailing English legal forms (`Co., Ltd.`, `Inc.`, `Corp.`, `K.K.`, `G.K.`, `LLC`, etc.), and reduced to alphanumeric characters. No fuzzy matching is performed (`Sony Group` ≠ `Sony`; `Zinc` keeps `inc`).
+- **English vs. Japanese names:** A Japanese JPX file will not match an English posting such as `Mercari, Inc.`. Import the English JPX edition or add an alias row in your confirmed CSV (for example, `Mercari Inc,1,English alias of listed メルカリ`).
+- **Partial Category 1 coverage:** Government bodies, independent administrative agencies, and designated innovation companies are not in the JPX list; add them via `--confirmed` as needed.
+- **Category 2 is never automatic:** Payroll withholding tax figures are not public, so Category 2 is recorded only when you confirm it with the employer. `—` means "not found", not Category 3/4.
+- **Keep JPX imports fresh:** Re-import periodically to reflect new listings and delistings. Category alone does not determine the N2 requirement; role type and contract wording also matter.
+
 ## Web discovery (optional)
 
 Choose **Web discovery** in DISK or the scrape confirmation preferences, save, then start a scrape. **Job boards** remains the default and retains its existing source selections. Discovery uses the saved profile and optional preferences to search the web, follow company careers/ATS links, read individual postings, and score them into the same dashboard. It never fills or submits applications. Search snippets and careers index pages should not be returned as jobs.
@@ -301,5 +333,5 @@ GitHub Actions runs `npm run check`, `npm test`, and `npm run eval` for pushes a
 
 - [Repository knowledge map](docs/index.md): maintained documentation, architecture boundaries, and quality checks.
 - [Product intent](IDEA.md) and [requirements](docs/GREENFIELD_TYPESCRIPT_PI_JOB_SEARCH_PRD.md): goals and intended behavior; implementation remains the source of truth.
-- [UI contract](docs/UI_UX_SPEC.md) and [visual design](docs/VISUAL_DESIGN_SPEC.md).
+- [Visual design](docs/VISUAL_DESIGN_SPEC.md).
 - [Changelog](CHANGELOG.md).

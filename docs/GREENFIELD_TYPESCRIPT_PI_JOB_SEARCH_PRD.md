@@ -1,4 +1,4 @@
-# Job Sequencer — PRD v1.2
+# Job Sequencer — PRD v1.4
 
 ## 1. Summary
 
@@ -182,15 +182,18 @@ No action calls the next action internally.
 
 ## 7. Navigation
 
-MVP navigation:
+The browser app is the Tracker, with six hash-routed tabs:
 
-- Jobs
-- Applications
-- Interview
-- Profile & Criteria
-- Settings
+| Tab | Route | Purpose |
+|---|---|---|
+| PATTERN | `#/pattern` (default) | Job list, ranking, filters, and Scrape Jobs |
+| SAMPLE | `#/sample/:id` | One job: posting, fit, generation direction, documents, approval |
+| ORDER | `#/order[/focus]` | Application stages, manual Applied, and follow-up |
+| PHRASE | `#/phrase/:jobId` | Interview practice for an applied job |
+| DISK | `#/disk` | Profile, search preferences, and runtime settings |
+| TRACE | `#/trace[/runId]` | Run history and trajectory |
 
-No admin area is needed.
+No admin area is needed. Layout and visual rules live in [VISUAL_DESIGN_SPEC.md](VISUAL_DESIGN_SPEC.md).
 
 ## 8. Profile and criteria
 
@@ -236,11 +239,14 @@ Minimal shape:
   "keywords": ["Java", "Spring Boot", "microservices", "Kubernetes"],
   "excludeKeywords": [],
   "employmentTypes": ["full-time", "contract"],
-  "maxJobsPerRun": 50
+  "maxJobsPerRun": 50,
+  "visaCategoryFilter": "any"
 }
 ```
 
 Roles, locations, keywords, and employment types steer discovery and ranking but may be empty. Excluded keywords and `remoteOnly` remain hard constraints. The stored format should stay small.
+
+`visaCategoryFilter` is optional: `any` (default, no filter), `prefer_c1_c2` (soft boost for Category 1 and 2 employers), `only_c1_c2`, or `only_c1`. The two `only_` modes are hard constraints and exclude unknown employers. See [Japan visa employer category](#japan-visa-employer-category).
 
 ### Runtime settings
 
@@ -399,16 +405,7 @@ If the final AI JSON is invalid, attempt one same-provider repair. This applies 
 
 ### All jobs table
 
-Always show the full table:
-
-| Column | Behavior |
-|---|---|
-| Company / role | Opens job detail |
-| Location | Plain text |
-| Stage | Current stage |
-| Score | Number or `Not scored` |
-| Source | Job source |
-| First seen | Local date |
+PATTERN always shows the full table: ROW, SAMPLE (company, role, location), SIG, FIT, AGE, VISA, FX (stage), and SRC. Every column except ROW sorts from its header. Column details are in [VISUAL_DESIGN_SPEC.md](VISUAL_DESIGN_SPEC.md#55-tables). Clicking a row opens SAMPLE.
 
 Fit and stage filters change rows, not columns.
 
@@ -423,6 +420,15 @@ Default view:
 - Offer.
 
 Discarded is available through a filter.
+
+### Japan visa employer category
+
+From 15 April 2026, Japan's Immigration Services Agency asks for CEFR B2 language proof on *Gijinkoku* visa applications when the employer is Category 3 or 4 and the role is client-facing in that language. Category 1 and 2 employers are not affected.
+
+- A local `company_registry` table holds Category 1 and 2 employers. `npm run companies:import` loads the JPX listed-issues CSV (Category 1) and a user-confirmed CSV (Category 1 or 2). User-confirmed rows override JPX rows.
+- Company names match exactly after normalization: NFKC, lowercase, Japanese and trailing English legal forms removed, then non-alphanumerics removed. A legal form is stripped only after a separator, so `Zinc` stays `zinc`. There is no fuzzy matching.
+- `GET /api/jobs` and `GET /api/jobs/:id` attach `visa_category` at read time, so registry updates apply to existing jobs. Unknown is `null`, shown as `—`, and means "not found", not Category 3 or 4.
+- Search tools attach the trusted category to each hit, and the hard filter runs on that value. The model never guesses a category. No network calls happen at runtime.
 
 ### Job detail
 
@@ -485,7 +491,7 @@ Rules:
 
 ### User action
 
-The Jobs page includes **Generate CV & Cover Letter** for selected jobs.
+SAMPLE and ORDER include **Generate documents** for Selected jobs.
 
 SAMPLE collects `GenerationDirection` before generate. CV length is `short` or `complete`. Letter stance is `standard` or `exploratory`. Narration is optional. The configured CV and cover-letter page values are maximums, so generated documents may be shorter; `short` still means denser copy within the configured CV page maximum, which defaults to two pages. ORDER Accept · generate uses the stored direction. It does not show a second length or stance form.
 
@@ -630,9 +636,9 @@ The app never claims it submitted the application.
 
 ## 14. Interview practice
 
-### Interview menu
+### PHRASE
 
-The Interview menu lists Applied and Interview jobs.
+PHRASE lists Applied and Interview jobs.
 
 The user picks a job and opens a chat.
 
@@ -805,45 +811,36 @@ Fastify server
 
 ```text
 job-sequencer/
-├── PRD.md
-├── README.md
-├── package.json
-├── tsconfig.json
-├── vite.config.ts
+├── AGENTS.md, README.md, IDEA.md, CHANGELOG.md
+├── docs/                     # index, this PRD, visual design spec, assets
 ├── src/
-│   ├── server/
-│   │   ├── index.ts
-│   │   ├── db.ts
-│   │   ├── ai.ts
-│   │   ├── scrape.ts
-│   │   ├── documents.ts
-│   │   └── interview.ts
-│   ├── web/
-│   │   ├── main.tsx
-│   │   ├── App.tsx
-│   │   └── api.ts
-│   └── shared.ts
+│   ├── server/               # Fastify API, Pi runtime, scrape/search, generation, agents/, rendering/
+│   │   └── company-registry.ts
+│   ├── tracker/              # React Tracker tabs (PATTERN, SAMPLE, ORDER, PHRASE, DISK, TRACE)
+│   ├── cli/                  # jobseq loopback CLI
+│   ├── api.ts                # browser API client
+│   └── shared.ts             # types and schemas shared by browser and server
+├── scripts/                  # harness, smoke, live-scrape, import-companies
 ├── tests/
-│   ├── scrape.test.ts
-│   ├── ai.test.ts
-│   ├── documents.test.ts
-│   └── interview.test.ts
 ├── templates/
 ├── vendor/
 │   └── ai-job-search-skills/ # copied unchanged from the old repository
-└── data/                    # gitignored
+└── data/                     # gitignored
     ├── profile.json
     ├── profile.md            # preserved legacy backup/import source
+    ├── criteria.json
     ├── settings.json
     ├── jobs.sqlite3
     └── applications/
 ```
 
+The browser imports `src/tracker` and `src/api.ts` only; the API imports `src/server` and `src/shared.ts` only. `npm run harness:check` enforces this.
+
 Do not add a monorepo, dependency injection, factories, generic connector SDK, or separate worker service in MVP.
 
 ## 18. Database
 
-Use four tables.
+The four core tables are below. Three supporting tables follow.
 
 ```sql
 PRAGMA foreign_keys = ON;
@@ -919,6 +916,24 @@ CREATE TABLE migrations (
 );
 ```
 
+Supporting tables:
+
+- `run_trajectory_events`: ordered, redacted events per run for TRACE (`run_id`, `sequence`, `kind`, `event_type`, timing, `payload_json`).
+- `search_attempts`: one row per source query in a search run, with result, duplicate, and latency counts for adaptive query planning.
+- `company_registry`: Japan visa employer categories.
+
+```sql
+CREATE TABLE company_registry (
+  company_key TEXT NOT NULL,
+  basis TEXT NOT NULL CHECK(basis IN ('jpx_listed','user_confirmed')),
+  name TEXT NOT NULL,
+  category INTEGER NOT NULL CHECK(category IN (1,2)),
+  note TEXT NOT NULL DEFAULT '',
+  imported_at TEXT NOT NULL,
+  PRIMARY KEY(company_key, basis)
+);
+```
+
 Rules:
 
 - `rank_json` stores reason, strengths, and gaps.
@@ -931,32 +946,56 @@ Rules:
 ## 19. API
 
 ```text
-GET    /api/jobs
-GET    /api/jobs/:id
-PATCH  /api/jobs/:id
-POST   /api/scrape
-POST   /api/jobs/:id/select
-POST   /api/generate
-POST   /api/jobs/:id/approve
-POST   /api/jobs/:id/applied
-POST   /api/jobs/:id/outcome
+GET    /health
 
 GET    /api/profile
+GET    /api/profile/legacy
 PUT    /api/profile
+POST   /api/profile/import
+GET    /api/profile/export
 GET    /api/criteria
 PUT    /api/criteria
 GET    /api/settings
 PUT    /api/settings
-
-GET    /api/runs/:id
-POST   /api/runs/:id/cancel
+GET    /api/ai/models
 POST   /api/ai/test
+GET    /api/document-status
 
+GET    /api/jobs
+GET    /api/jobs/:id
+PATCH  /api/jobs/:id
+POST   /api/jobs/manual
+POST   /api/jobs/manual/batch
+POST   /api/jobs/bulk
+POST   /api/jobs/:id/select
+POST   /api/jobs/:id/archive
+POST   /api/jobs/:id/restore
+POST   /api/jobs/:id/restore-recommended
+POST   /api/jobs/:id/outcome
+PUT    /api/jobs/:id/direction
+POST   /api/scrape
+
+GET    /api/applications
+POST   /api/generate
+POST   /api/jobs/:id/regenerate
+POST   /api/jobs/:id/approve
+POST   /api/jobs/:id/applied
+POST   /api/jobs/:id/follow-up
+PATCH  /api/jobs/:id/follow-up
+POST   /api/jobs/:id/follow-up/sent
+
+GET    /api/interview
 GET    /api/jobs/:id/interview
 POST   /api/jobs/:id/interview
+PATCH  /api/jobs/:id/interview
 DELETE /api/jobs/:id/interview
-POST   /api/jobs/:id/follow-up
-POST   /api/jobs/:id/follow-up/sent
+GET    /api/jobs/:id/interview/stream
+
+GET    /api/runs
+GET    /api/runs/active
+GET    /api/runs/:id
+GET    /api/runs/:id/trajectory
+POST   /api/runs/:id/cancel
 
 GET    /api/files/:jobId/:name
 ```
@@ -970,6 +1009,15 @@ Errors use one browser-safe shape:
   "error": "Generated output failed validation."
 }
 ```
+
+### jobseq CLI
+
+`npm run jobseq` (or the `jobseq` bin) is a thin client for shell-capable agents. It accepts only a loopback `http` origin (`127.0.0.1` or `localhost`, default `http://127.0.0.1:3000`) with no path, query, or credentials.
+
+- `health`, `search start`, `runs list|show|wait|cancel`, and `jobs list|count|show` read state or start a search with saved settings.
+- `jobs prepare-apply <job-id>` copies the approved CV and cover letter PDFs into a new directory.
+- `jobs record-applied <job-id> --confirm-submitted` records an application the user already submitted elsewhere.
+- It never submits applications, approves documents, selects jobs, or generates documents. Output omits postings, notes, file paths, prompts, and raw documents.
 
 ## 20. Personal-use security
 
@@ -1152,7 +1200,7 @@ Exit:
 
 Build:
 
-- Interview menu;
+- PHRASE interview tab;
 - job-context chat;
 - bounded chat history;
 - reset chat;
@@ -1253,6 +1301,13 @@ Phase 0 check, then stop and report real output.
 ```
 
 ## 27. Changelog
+
+### v1.4
+
+- Replaced the five-menu navigation with the Tracker tabs (PATTERN, SAMPLE, ORDER, PHRASE, DISK, TRACE).
+- Added the Japan visa employer category: local company registry, JPX/confirmed import, VISA column, and `visaCategoryFilter`.
+- Added the `jobseq` loopback CLI.
+- Updated the repository layout, supporting tables, and API list to match the code.
 
 ### v1.3
 

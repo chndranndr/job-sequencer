@@ -472,6 +472,20 @@ export function CriteriaFields({ criteria, setCriteria, error, variant = "desk" 
         <EditorField label="Preferred employment types (optional)"><input value={criteria.employmentTypes.join(", ")} onChange={(event) => updateList("employmentTypes", event.target.value)} onBlur={(event) => commitList("employmentTypes", event.target.value)} /></EditorField>
         <EditorField label="Maximum jobs per scrape"><input type="number" min="1" max="50" value={criteria.maxJobsPerRun} onChange={(event) => update("maxJobsPerRun", Number(event.target.value))} /></EditorField>
       </div>
+      <EditorField
+        label="Japan visa employer filter"
+        hint="Uses the local company_registry (npm run companies:import). Hard modes exclude unknown (—) employers."
+      >
+        <select
+          value={criteria.visaCategoryFilter ?? "any"}
+          onChange={(event) => update("visaCategoryFilter", event.target.value as Criteria["visaCategoryFilter"])}
+        >
+          <option value="any">Any employer (no filter)</option>
+          <option value="prefer_c1_c2">Prefer Category 1 &amp; 2 (soft boost)</option>
+          <option value="only_c1_c2">Category 1 &amp; 2 only (hard stop)</option>
+          <option value="only_c1">Category 1 only — JPX / confirmed (hard stop)</option>
+        </select>
+      </EditorField>
       <label className="pe-check"><input type="checkbox" checked={criteria.remoteOnly} onChange={(event) => update("remoteOnly", event.target.checked)} /> Remote-only hard constraint</label>
     </div>
   );

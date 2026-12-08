@@ -237,6 +237,9 @@ h1, h2, h3, p { margin: 0; }
 .signal { color: var(--warn); font-weight: 600; }
 .fit { color: var(--fx); }
 .age { color: var(--mute); white-space: nowrap; }
+.visa-c1 { color: var(--phos); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.visa-c2 { color: var(--fx); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.visa-unk { color: var(--mute); white-space: nowrap; }
 .stage-o { color: var(--arm); }
 .stage-g { color: var(--phos); }
 .stage-m { color: var(--mute); }

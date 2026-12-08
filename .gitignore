@@ -87,6 +87,3 @@ Thumbs.db
 # Local-only planning and superseded working documents
 /UI_UX_SPEC.md
 /harnes-upgrade-plan.md
-/docs/agent-native-cv-generation-execution.md
-/docs/agent-native-cv-generation-plan.md
-/docs/generation-direction-plan.md

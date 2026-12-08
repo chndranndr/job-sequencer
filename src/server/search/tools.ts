@@ -3,7 +3,7 @@ import { defineTool, type ToolDefinition } from "@earendil-works/pi-coding-agent
 import { Type } from "typebox";
 import { createScrapeTools, type ScrapeTools, type ScrapeToolsOptions } from "../scrape.js";
 import { defaultCriteria } from "../config.js";
-import type { CustomJobSource, JobSource, SearchBudget, SearchGoal, SearchHit, SearchPageInfo, TrajectoryRecorder } from "../../shared.js";
+import type { CustomJobSource, JobSource, SearchBudget, SearchGoal, SearchHit, SearchPageInfo, TrajectoryRecorder, VisaCategory } from "../../shared.js";
 import type { SourceRegistry } from "../source-plugins.js";
 import { AgentSearchState, resolveSearchBudget, type DetailReservation, type SearchAttempt } from "./state.js";
 
@@ -30,11 +30,13 @@ export type AgentSearchToolsOptions = {
   onSearchAttempt?: (attempt: SearchAttempt) => void;
   adaptive?: boolean;
   locationOptionalSources?: ReadonlyMap<JobSource, boolean>;
+  lookupVisaCategory?: (company: string) => VisaCategory | null;
 };
 
 export type AgentSearchToolOptions = {
   state: AgentSearchState;
   sourceTools: AgentSearchSourceTools;
+  lookupVisaCategory?: (company: string) => VisaCategory | null;
 };
 
 export type AgentSearchTools = {
@@ -253,11 +255,11 @@ export function createAgentSearchTools(options: AgentSearchToolsOptions): AgentS
 export function createAgentSearchTools(options: AgentSearchToolOptions): AgentSearchTools;
 export function createAgentSearchTools(state: AgentSearchState, sourceTools: AgentSearchSourceTools): AgentSearchTools;
 export function createAgentSearchTools(first: AgentSearchToolsOptions | AgentSearchToolOptions | AgentSearchState, second?: AgentSearchSourceTools): AgentSearchTools {
-  const { state, sourceTools } = first instanceof AgentSearchState
-    ? { state: first, sourceTools: second! }
+  const { state, sourceTools, lookupVisaCategory } = first instanceof AgentSearchState
+    ? { state: first, sourceTools: second!, lookupVisaCategory: undefined }
     : "state" in first
       ? first
-      : toolsFromOptions(first);
+      : { ...toolsFromOptions(first), lookupVisaCategory: first.lookupVisaCategory };
   const sourceManifests = sourceEntries(sourceTools).map(([, tools]) => tools.manifest);
   const toolsBySource = sourceMap(sourceTools);
 
@@ -283,9 +285,15 @@ export function createAgentSearchTools(first: AgentSearchToolsOptions | AgentSea
           ...(reservation.cursor === undefined ? {} : { cursor: reservation.cursor }),
         }, signal, undefined, undefined as never);
         const parsed = toSearchHits(source, textResult(raw, "searchJobs"));
+        const enrichedHits = lookupVisaCategory
+          ? parsed.hits.map((hit) => ({
+            ...hit,
+            visaCategory: hit.company ? lookupVisaCategory(hit.company) : null,
+          }))
+          : parsed.hits;
         const uniqueHits = state.completeSearch(
           reservation,
-          parsed.hits.slice(0, reservation.limit),
+          enrichedHits.slice(0, reservation.limit),
           parsed.pageInfo,
           { rawHits: parsed.rawHits, duplicatesRemoved: parsed.duplicatesRemoved },
         );
@@ -320,9 +328,12 @@ export function createAgentSearchTools(first: AgentSearchToolsOptions | AgentSea
         const posting = parsed.posting ?? parsed.description ?? parsed.text;
         if (typeof posting !== "string" || !posting.trim()) throw new Error("fetchJobDetails returned no posting text");
         const detail = reservationDetail(state, reservation, posting, parsed.title, parsed.company, parsed.location, parsed.url);
+        const enrichedDetail = lookupVisaCategory
+          ? { ...detail, visaCategory: detail.company ? lookupVisaCategory(detail.company) : null }
+          : detail;
         state.addWarnings(sourceTools.warnings ?? []);
         completed = true;
-        return { content: [{ type: "text", text: JSON.stringify(detail) }], details: { source, sourceId: reservation.sourceId, cached: false } };
+        return { content: [{ type: "text", text: JSON.stringify(enrichedDetail) }], details: { source, sourceId: reservation.sourceId, cached: false } };
       } catch (error) {
         state.addWarnings(sourceTools.warnings ?? []);
         if (!completed) state.failDetail(reservation, error);

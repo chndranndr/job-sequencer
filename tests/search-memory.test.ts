@@ -441,7 +441,6 @@ test("deterministic two-run fixture: Run 2 receives useful memory compiled from 
 
   // RUN 1: Execute through createAgentSearchExecutor
   let run1Tools: AgentSearchTools | undefined;
-  let run1Prompt = "";
   const executorRun1 = createAgentSearchExecutor({
     db,
     loadGuidance: async () => "bounded guidance",
@@ -451,7 +450,6 @@ test("deterministic two-run fixture: Run 2 receives useful memory compiled from 
       return new FakeSession();
     },
     runPi: async (options) => {
-      run1Prompt = options.prompt;
       await options.createSession();
       // Execute search-1 (high yield)
       await run1Tools!.searchJobs.execute("s-1", { source: "freehire", query: "platform engineer", location: "Remote", limit: 2 }, undefined, undefined, undefined as never);

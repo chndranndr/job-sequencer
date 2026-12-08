@@ -2,7 +2,7 @@ import type { CustomJobSource, Job } from "../shared.js";
 import { jobSourceLabel } from "../shared.js";
 import { inboxAgeDays, scoreToSignal } from "./notes.js";
 
-export type PatternSortKey = "sample" | "sig" | "fit" | "age" | "fx" | "src";
+export type PatternSortKey = "sample" | "sig" | "fit" | "age" | "visa" | "fx" | "src";
 export type PatternSortDirection = "ascending" | "descending";
 
 function compareText(left: string, right: string) {
@@ -42,6 +42,7 @@ export function sortPatternJobs(
       let result = 0;
       if (key === "fit") result = compareNumbers(a.score, b.score, direction);
       else if (key === "age") result = compareNumbers(inboxAgeDays(a.first_seen_at, now), inboxAgeDays(b.first_seen_at, now), direction);
+      else if (key === "visa") result = compareNumbers(a.visa_category?.category ?? Number.NaN, b.visa_category?.category ?? Number.NaN, direction);
       else if (key === "sample") result = compareTextValues([a.company, a.role, a.location], [b.company, b.role, b.location], direction);
       else if (key === "sig") result = compareTextValues([scoreToSignal(a)], [scoreToSignal(b)], direction);
       else if (key === "fx") result = compareTextValues([a.stage.toUpperCase()], [b.stage.toUpperCase()], direction);

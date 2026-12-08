@@ -1,6 +1,6 @@
 import { evidenceRef, type AtsReview, type CVDocument, type EvidenceBank } from "../../src/server/agents/types.js";
 
-export function atsFixture(bank: EvidenceBank, document: CVDocument): { posting: string; review: AtsReview } {
+export function atsFixture(bank: EvidenceBank, _document: CVDocument): { posting: string; review: AtsReview } {
   const ref = bank.items[0]?.ref ?? evidenceRef("skill:java");
   return {
     posting: "Java backend role with Kafka.",

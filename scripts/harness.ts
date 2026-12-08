@@ -70,6 +70,46 @@ export async function findArchitectureViolations(base = root) {
   return violations;
 }
 
+const toPosix = (base: string, file: string) => relative(base, file).replaceAll("\\", "/");
+
+// The startup banner is the one intentional console line in application code.
+const consoleAllowed = new Set(["src/server/start.ts"]);
+
+export async function findDebugArtifacts(base = root) {
+  const findings: string[] = [];
+  for (const file of await filesBelow(join(base, "src"), new Set([".ts", ".tsx"]))) {
+    const path = toPosix(base, file);
+    const lines = (await readFile(file, "utf8")).split(/\r?\n/);
+    lines.forEach((line, index) => {
+      if (/^\s*debugger\s*;?\s*$/.test(line)) findings.push(`${path}:${index + 1}: debugger`);
+      const logged = line.match(/\bconsole\.(log|debug)\s*\(/);
+      if (logged && !consoleAllowed.has(path)) findings.push(`${path}:${index + 1}: console.${logged[1]}`);
+    });
+  }
+  return findings.sort();
+}
+
+// Only these modules may start processes, and only with argv-style APIs, so no UI path reaches a shell.
+const spawnModules = new Set(["src/server/documents.ts", "src/server/source-plugins.ts"]);
+const spawnApis = new Set(["spawn", "execFile"]);
+
+export async function findProcessSpawnViolations(base = root) {
+  const findings: string[] = [];
+  for (const file of await filesBelow(join(base, "src"), new Set([".ts", ".tsx"]))) {
+    const path = toPosix(base, file);
+    const text = await readFile(file, "utf8");
+    for (const match of text.matchAll(/import\s*(?:\{([^}]*)\}|[\w*\s]+)\s*from\s*["'](?:node:)?child_process["']/g)) {
+      if (!spawnModules.has(path)) { findings.push(`${path}: child_process outside vetted modules`); continue; }
+      const names = (match[1] ?? "*").split(",").map(name => name.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]).filter(Boolean);
+      for (const name of names) if (!spawnApis.has(name)) findings.push(`${path}: imports ${name}`);
+    }
+    text.split(/\r?\n/).forEach((line, index) => {
+      if (/\bshell\s*:\s*true\b/.test(line)) findings.push(`${path}:${index + 1}: shell: true`);
+    });
+  }
+  return findings.sort();
+}
+
 async function validateManifest(base = root) {
   const path = join(base, ".harness", "manifest.json");
   const manifest = JSON.parse(await readFile(path, "utf8")) as {
@@ -90,10 +130,12 @@ export async function checkHarness(base = root) {
   const problems = [
     ...(await findBrokenMarkdownLinks(base)).map(value => `broken link: ${value}`),
     ...(await findArchitectureViolations(base)).map(value => `architecture: ${value}`),
+    ...(await findDebugArtifacts(base)).map(value => `debug artifact: ${value}`),
+    ...(await findProcessSpawnViolations(base)).map(value => `process spawn: ${value}`),
   ];
   try { await validateManifest(base); } catch (error) { problems.push(error instanceof Error ? error.message : String(error)); }
   if (problems.length) throw new Error(problems.join("\n"));
-  console.log(JSON.stringify({ ok: true, checks: ["manifest", "documentation-links", "architecture-boundaries"] }));
+  console.log(JSON.stringify({ ok: true, checks: ["manifest", "documentation-links", "architecture-boundaries", "debug-artifacts", "process-spawn"] }));
 }
 
 function run(command: string, args: string[]) {
