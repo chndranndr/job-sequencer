@@ -6,7 +6,7 @@ This index points to maintained evidence. Code and executable configuration desc
 
 - [Product intent](../IDEA.md): local-first, single-user workflow and explicit human gates.
 - [Product requirements](GREENFIELD_TYPESCRIPT_PI_JOB_SEARCH_PRD.md): detailed backend, UI, persistence, and security requirements.
-- [Current UI contract](UI_UX_SPEC.md) and [visual design contract](VISUAL_DESIGN_SPEC.md).
+- [Visual design and PATTERN table contract](VISUAL_DESIGN_SPEC.md).
 
 ## Architecture and decisions
 

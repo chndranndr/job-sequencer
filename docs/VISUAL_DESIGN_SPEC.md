@@ -1,8 +1,8 @@
 # Job Sequencer — Visual Design Specification
 
-**Version:** 1.0  
+**Version:** 1.1\
 **Status:** Implementation-ready  
-**Companion to:** [`UI_UX_SPEC.md`](./UI_UX_SPEC.md)  
+**Companion to:** [`GREENFIELD_TYPESCRIPT_PI_JOB_SEARCH_PRD.md`](./GREENFIELD_TYPESCRIPT_PI_JOB_SEARCH_PRD.md)\
 **Prototype:** [`../design/personal-job-search-prototype.html`](../design/personal-job-search-prototype.html)
 
 ### Runtime entry
@@ -107,7 +107,7 @@ Below `760px`:
 - a Menu button opens a full-height navigation sheet;
 - page actions stay below the title rather than being squeezed into the top bar;
 - tables become horizontally scrollable only when all required columns cannot remain readable;
-- no required Jobs column is silently removed;
+- no required PATTERN column is silently removed;
 - detail layouts stack into one column.
 
 ## 3. Design tokens
@@ -362,21 +362,34 @@ RECOMMENDED  18 | DISCARDED  7 | SELECTED  4 | DRAFTING  2 | ...
 
 ### 5.5 Tables
 
-The Jobs table is the core product surface.
+The PATTERN table is the core product surface.
 
-- Six required columns remain present: Company/role, Location, Stage, Score, Source, First seen.
-- Checkbox selection is a narrow leading utility column and does not count as a content column.
+Columns, in order, all required:
+
+| Column | Content | Sort |
+|---|---|---|
+| ROW | Hex row index | — |
+| SAMPLE | Company (semibold) over role · location | Company, role, location, case-insensitive |
+| SIG | Fixed keyword signal, or `FIT` when none matched | Text |
+| FIT | Score out of 100 with a small spark bar; `—` when missing | Numeric; missing last |
+| AGE | Days since the job entered the inbox (`12d`) | Numeric |
+| VISA | Japan employer category: `C1`, `C2`, or `—` for unknown | C1 → C2 → unknown; unknown last in both directions |
+| FX | Workflow stage in uppercase | Text |
+| SRC | Job source label | Text |
+
+- Every column except ROW sorts from its header button; the header carries `aria-sort` and a ↑/↓ indicator. Ties keep API order.
+- VISA uses tabular numerals: `C1` in phosphor green (`--phos`, semibold), `C2` in FX blue (`--fx`, semibold), and `—` in muted text (`--mute`). The tooltip names the basis and check date (JPX listing or user-confirmed, with any note); unknown says to ask the recruiter whether the employer is Category 1 or 2. Color is never the only cue, because the label carries the category.
+- VISA comes from the local company registry at read time. The UI never infers a category.
 - Row height target: `64–72px`.
 - Header remains visible while scrolling a long list.
 - Rows use ruled separators and alternating surface tint only when helpful.
 - Hover is a subtle signal-soft wash.
 - Selected rows have an ink 3px left edge and signal-soft background.
-- Company is semibold; role is secondary line.
-- Score uses tabular numerals and right alignment.
-- Source and First seen use compact metadata text.
-- Clicking company/role opens detail. Checkboxes do not trigger navigation.
+- FIT, AGE, and VISA use tabular numerals.
+- SRC uses compact metadata text.
+- Clicking a row opens that job in SAMPLE.
 
-Mobile: preserve all data through horizontal scrolling; optionally make Company/role sticky as the first content column.
+Mobile: preserve all data through horizontal scrolling; optionally make SAMPLE sticky as the first content column.
 
 ### 5.6 Filter bar
 
@@ -435,7 +448,7 @@ Order:
 2. summary counter strip;
 3. filters;
 4. checked-row action bar when needed;
-5. six-column table;
+5. PATTERN table;
 6. pagination only if real usage requires it.
 
 Bulk action bar:
@@ -928,7 +941,7 @@ Pi workflows should consume one deterministic serializer from the structured obj
 
 ### Jobs
 
-- [ ] Six required columns remain visible/present.
+- [ ] All eight PATTERN columns remain visible/present, including VISA.
 - [ ] Summary is one compact ruled strip, not a KPI card grid.
 - [ ] Filters are legible and Clear filters is explicit.
 - [ ] Checked rows and Selected workflow stage are visually distinct concepts.

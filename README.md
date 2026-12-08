@@ -333,5 +333,5 @@ GitHub Actions runs `npm run check`, `npm test`, and `npm run eval` for pushes a
 
 - [Repository knowledge map](docs/index.md): maintained documentation, architecture boundaries, and quality checks.
 - [Product intent](IDEA.md) and [requirements](docs/GREENFIELD_TYPESCRIPT_PI_JOB_SEARCH_PRD.md): goals and intended behavior; implementation remains the source of truth.
-- [UI contract](docs/UI_UX_SPEC.md) and [visual design](docs/VISUAL_DESIGN_SPEC.md).
+- [Visual design](docs/VISUAL_DESIGN_SPEC.md).
 - [Changelog](CHANGELOG.md).
