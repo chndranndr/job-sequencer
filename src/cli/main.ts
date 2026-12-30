@@ -37,7 +37,6 @@ const VALUE_OPTIONS: Record<string, true> = {
   notes: true,
 };
 
-/** Smallest remaining wait window worth one more poll; below this the deadline is reported. */
 const MIN_POLL_WINDOW_MS = 250;
 const POLL_INTERVAL_MS = 1_000;
 const REQUEST_CAP_MS = 10_000;

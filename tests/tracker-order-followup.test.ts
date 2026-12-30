@@ -35,7 +35,6 @@ test("ORDER rows sort by name, created, updated, and keep fit-desc as the defaul
     dated("Nova", 80, "2026-01-02T00:00:00.000Z", "2026-02-02T00:00:00.000Z"),
   ];
 
-  // Default is the existing fit-desc behavior.
   assert.deepEqual(orderSlotJobs(jobs, "Recommended").map((item) => item.company), ["Zeta", "Nova", "acme"]);
   assert.deepEqual(orderSlotJobs(jobs, "Recommended", { key: "fit", dir: "asc" }).map((item) => item.company), ["acme", "Nova", "Zeta"]);
   // Name is case-insensitive: "acme" sorts before "Nova" despite the lowercase first letter.

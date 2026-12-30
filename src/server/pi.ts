@@ -90,7 +90,6 @@ export async function getAvailablePiModels(): Promise<PiModelOption[]> {
   return toPiModelOptions(await runtime.getAvailable(undefined, { signal }));
 }
 
-// ponytail: trajectory text cap remains 2 MB; raise after measured DB/storage capacity review.
 const trajectoryTextLimit = 2_000_000;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -156,7 +155,6 @@ function finiteNumber(value: unknown) {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-// ponytail: estimated cost is used when provider billing metadata is absent; add provider pricing adapters later.
 function messageUsage(message: unknown): PiRunUsage | undefined {
   if (!isRecord(message) || !isRecord(message.usage)) return undefined;
   const usage = message.usage;
@@ -204,7 +202,6 @@ export function classifyPiError(error: unknown): PiErrorCode {
   return error instanceof Error ? "provider" : "unknown";
 }
 
-// ponytail: heartbeat starts at 5 minutes; tune per workflow after latency metrics exist.
 const defaultInactivityTimeoutMs = 300_000;
 const meaningfulEventTypes = new Set([
   "agent_start",
