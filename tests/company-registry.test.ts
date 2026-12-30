@@ -287,3 +287,37 @@ test("companies:import CLI validates arguments and imports JPX and confirmed CSV
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("job lists batch registry reads and preserve overrides, misses, aliases and fresh imports", (t) => {
+  const db = openDatabase(":memory:");
+  try {
+    const insert = db.prepare(`INSERT INTO jobs
+      (id,source_id,source,url,company,role,posting,score,rank_json,stage,first_seen_at,updated_at)
+      VALUES(?,?,'fixture',?,?,'Engineer','Offline fixture',80,'{}','Recommended','2026-01-01','2026-01-01')`);
+    const companies = Array.from({ length: 1100 }, (_, i) => `Example ${i}, Inc.`);
+    companies.push("Ｅｘａｍｐｌｅ ０", "株式会社", "Missing");
+    companies.forEach((company, i) => insert.run(String(i), String(i), `https://example.test/${i}`, company));
+    replaceCompanyRegistry(db, "jpx_listed", [{ companyKey: "example0", name: "Example 0", category: 1 }], "2026-01-01");
+    replaceCompanyRegistry(db, "user_confirmed", [
+      { companyKey: "example0", name: "Example 0", category: 2, note: "override" },
+      { companyKey: "example1099", name: "Example 1099", category: 1 },
+    ], "2026-01-02");
+    const spy = t.mock.method(db, "prepare");
+    const results = new Map(listJobs(db).map((job) => [job.company, job.visa_category]));
+    const registryReads = () => spy.mock.calls.filter(({ arguments: [sql] }) => /FROM company_registry/i.test(String(sql))).length;
+    assert.ok(registryReads() <= 3, `too many registry reads: ${registryReads()}`);
+    assert.equal(results.size, companies.length);
+    assert.deepEqual(results.get("Example 0, Inc."), { category: 2, basis: "user_confirmed", checkedAt: "2026-01-02", note: "override" });
+    assert.deepEqual(results.get("Ｅｘａｍｐｌｅ ０"), results.get("Example 0, Inc."));
+    assert.equal(results.get("Example 1099, Inc.")?.category, 1);
+    assert.equal(results.get("Missing"), null);
+    assert.equal(results.get("株式会社"), null);
+    spy.mock.resetCalls();
+    assert.deepEqual(listJobs(db, ["Archived"]), []);
+    assert.equal(registryReads(), 0);
+    replaceCompanyRegistry(db, "user_confirmed", []);
+    assert.equal(listJobs(db).find((job) => job.company === "Example 0, Inc.")?.visa_category?.basis, "jpx_listed");
+  } finally {
+    db.close();
+  }
+});

@@ -5,7 +5,7 @@ import { dirname } from "node:path";
 import { advancedStages, type JobStage } from "./stages.js";
 import { assertStageTransition, defaultGenerationDirection, type FollowUpContext, type GenerationDirection, type InterviewMessage, type Job, type Rank, type Run, type RunStatus, type TaskEventPayload, type TrajectoryEvent, type TrajectoryEventInput, type TrajectoryRecorder } from "../shared.js";
 import { redactTelemetryText } from "../trajectory.js";
-import { lookupVisaCategory } from "./company-registry.js";
+import { lookupVisaCategories, lookupVisaCategory } from "./company-registry.js";
 import type { ScrapeResult } from "./scrape.js";
 
 const schema = `PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;
@@ -356,10 +356,9 @@ const jobSelect = `SELECT j.*, a.cv_template, a.cv_source, a.cv_pdf, a.cover_let
 export function listJobs(db: DatabaseSync, stages?: JobStage[]) {
   const selected = stages?.length ? stages : ["Recommended", "Selected", "Drafting", "Ready", "Applied", "Interview", "Offer"] as JobStage[];
   const marks = selected.map(() => "?").join(",");
-  return db.prepare(`${jobSelect} WHERE j.stage IN (${marks}) ORDER BY j.score DESC,j.first_seen_at DESC`).all(...selected).map((row) => {
-    const job = mapJob(row as Record<string, unknown>);
-    return { ...job, visa_category: lookupVisaCategory(db, job.company) };
-  });
+  const jobs = db.prepare(`${jobSelect} WHERE j.stage IN (${marks}) ORDER BY j.score DESC,j.first_seen_at DESC`).all(...selected).map(mapJob);
+  const categories = lookupVisaCategories(db, jobs.map((job) => job.company));
+  return jobs.map((job, i) => ({ ...job, visa_category: categories[i] }));
 }
 
 export function getJob(db: DatabaseSync, id: string) { return db.prepare("SELECT * FROM jobs WHERE id=?").get(id); }

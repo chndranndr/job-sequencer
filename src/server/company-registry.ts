@@ -186,21 +186,28 @@ export function replaceCompanyRegistry(
   }
 }
 
+/** Match only requested employers; bound SQL parameters without caching across registry imports. */
+export function lookupVisaCategories(db: DatabaseSync, companies: readonly string[]): (VisaCategory | null)[] {
+  const keys = companies.map(normalizeCompanyKey);
+  const unique = [...new Set(keys.filter(Boolean))];
+  const matches = new Map<string, VisaCategory>();
+  const batchSize = 500;
+  for (let i = 0; i < unique.length; i += batchSize) {
+    const batch = unique.slice(i, i + batchSize);
+    const rows = db.prepare(
+      `SELECT company_key, category, basis, imported_at, note FROM company_registry
+       WHERE company_key IN (${batch.map(() => "?").join(",")})`,
+    ).all(...batch) as { company_key: string; category: 1 | 2; basis: VisaCategoryBasis; imported_at: string; note: string }[];
+    for (const row of rows) {
+      // A confirmed entry takes precedence regardless of SQLite's result order.
+      if (row.basis === "user_confirmed" || !matches.has(row.company_key)) {
+        matches.set(row.company_key, { category: row.category, basis: row.basis, checkedAt: row.imported_at, note: row.note });
+      }
+    }
+  }
+  return keys.map((key) => matches.get(key) ?? null);
+}
+
 export function lookupVisaCategory(db: DatabaseSync, company: string): VisaCategory | null {
-  const companyKey = normalizeCompanyKey(company);
-  if (!companyKey) return null;
-  const row = db.prepare(
-    `SELECT category, basis, imported_at, note
-     FROM company_registry
-     WHERE company_key=?
-     ORDER BY CASE basis WHEN 'user_confirmed' THEN 0 ELSE 1 END
-     LIMIT 1`,
-  ).get(companyKey) as { category: 1 | 2; basis: VisaCategoryBasis; imported_at: string; note: string } | undefined;
-  if (!row) return null;
-  return {
-    category: row.category,
-    basis: row.basis,
-    checkedAt: row.imported_at,
-    note: row.note,
-  };
+  return lookupVisaCategories(db, [company])[0];
 }
