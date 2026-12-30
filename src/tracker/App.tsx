@@ -344,11 +344,16 @@ export function TrackerApp() {
     }
   }
 
+  // DISK owns its own saved snapshot, so a successful DISK settings save must refresh ours
+  // too; adopting only `settings` would leave the AGENT editor permanently DIRTY and make
+  // Revert restore the pre-DISK values.
   function adoptSettings(value: Settings) {
     setSettings(value);
     setSavedSettings(cloneSettings(value));
   }
 
+  // Sets prefsLoad("loading") in the same batch as pendingScrape(true), so the ask can never
+  // first paint an enabled Yes off a prior "ok" state before the refresh effect runs.
   function requestScrape() {
     setPrefsLoad("loading");
     setPendingScrape(true);
