@@ -72,7 +72,6 @@ export async function findArchitectureViolations(base = root) {
 
 const toPosix = (base: string, file: string) => relative(base, file).replaceAll("\\", "/");
 
-// The startup banner is the one intentional console line in application code.
 const consoleAllowed = new Set(["src/server/start.ts"]);
 
 export async function findDebugArtifacts(base = root) {

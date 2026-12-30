@@ -170,7 +170,6 @@ test("replaceCompanyRegistry replaces only its own basis and user_confirmed wins
       note: "Override test",
     });
 
-    // Re-import JPX without Delisted Co.
     replaceCompanyRegistry(
       db,
       "jpx_listed",
@@ -210,7 +209,6 @@ test("GET /api/jobs and GET /api/jobs/:id attach visa_category at read time", as
       ],
     });
 
-    // Before registry import, all jobs have visa_category: null
     assert.equal(listJobs(db).every((job) => job.visa_category === null), true);
 
     replaceCompanyRegistry(db, "jpx_listed", [{ companyKey: "メルカリ", name: "株式会社メルカリ", category: 1, note: "" }], "2026-04-15T00:00:00.000Z");

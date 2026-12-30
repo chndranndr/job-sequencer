@@ -562,7 +562,6 @@ h1, h2, h3, p { margin: 0; }
 /* Sidebar is ~280px; never force DOCUMENT SETTINGS into two columns. */
 .studio .disk-tune .pe-two { grid-template-columns: 1fr; }
 
-/* DISK · chiptune profile editor skin */
 .studio .pe-disk.pe-theme-tracker { display: grid; gap: 10px; align-content: start; }
 .studio .pe-theme-tracker.pe-section,
 .studio .pe-theme-tracker.pe-repeatable,
@@ -1130,7 +1129,6 @@ h1, h2, h3, p { margin: 0; }
   .studio .pe-theme-tracker .pe-two,
   .studio .pe-bank-prefs .pe-section-body { grid-template-columns: 1fr; }
   .studio .disk-tune .custom-source-editor .parser-grid { grid-template-columns: 1fr; }
-  /* Wrap MAX age under the name; never share the name cell. */
   .disk-source { grid-template-columns: 8px minmax(0, 1fr); }
   .disk-source__age { grid-column: 2; justify-self: start; }
   .disk-source--custom { grid-template-columns: 8px minmax(0, 1fr); }

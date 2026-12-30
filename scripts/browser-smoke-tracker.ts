@@ -534,7 +534,6 @@ try {
   const desktopBoard = await page.locator(".order-list").evaluate((element) => ({ clientWidth: element.clientWidth, scrollWidth: element.scrollWidth }));
   if (desktopBoard.scrollWidth <= desktopBoard.clientWidth) throw new Error(`ORDER board is not horizontally scrollable: ${JSON.stringify(desktopBoard)}`);
 
-  // ORDER: RECO/CUT columns, then the row popup replaces navigation to SAMPLE.
   // RECO holds 4 rows here: the lifecycle fixture (85) plus the three 91-score manual
   // imports from above. fixtures[0] walked to Applied and fixtures[1] sits in Selected.
   await openTracker(page, base, "#/order");
@@ -560,19 +559,16 @@ try {
   await recoRow.click();
   const popup = page.getByRole("dialog", { name: "SAMPLE job detail" });
   await expect(popup).toBeVisible();
-  // Same content contract the page-level SAMPLE check uses above.
   await expect(popup.locator(".sample-panel .sample-verification")).toHaveCount(1);
   await expect(popup.locator(".sample-panel .sample-document-summary")).toHaveCount(0);
   await expect(popup.locator(".sample-aside .sample-document-summary")).toHaveCount(1);
   await expect(popup.getByRole("button", { name: "Select", exact: true })).toBeVisible();
-  // The board is still underneath: opening a job no longer costs a page navigation.
   await expect(page).toHaveURL(/#\/order$/);
   await expect(page.locator(".order-board")).toBeVisible();
   await popup.getByRole("button", { name: "Close job popup" }).click();
   await expect(popup).toHaveCount(0);
   await expect(page.locator(".order-board")).toBeVisible();
 
-  // One Escape closes only the nested dialog; the popup survives it.
   await recoRow.click();
   await popup.getByRole("button", { name: "Archive" }).click();
   const archiveDialog = page.getByRole("dialog", { name: "Archive this job?" });
@@ -580,19 +576,15 @@ try {
   await page.keyboard.press("Escape");
   await expect(archiveDialog).toHaveCount(0);
   await expect(popup).toBeVisible();
-  // Escape with no nested dialog open closes the popup itself.
   await page.keyboard.press("Escape");
   await expect(popup).toHaveCount(0);
-  // lifecycleJob was never archived: the dialog was dismissed, not confirmed.
   await expect.poll(async () => (await (await page.request.get(`${base}/api/jobs/${lifecycleJob.id}`)).json()).stage).toBe("Recommended");
 
-  // Sort control: picking a key resets direction (asc, fit keeps desc), like PatternView.
   // Name asc/desc reorders RECO deterministically; fit has 91-score ties so it is not used here.
   await page.locator(".order-controls").getByRole("combobox", { name: "SORT" }).selectOption("name");
   await expect(recoSlot.locator(".order-table tbody tr").first()).toContainText("Tracker Batch One");
   await page.locator(".order-controls").getByRole("button", { name: "Sort ascending", exact: true }).click();
   await expect(recoSlot.locator(".order-table tbody tr").first()).toContainText("Tracker Manual");
-  // Clear resets search, stage, and sort back to the FIT · DESC default.
   const clearSort = page.locator(".order-controls").getByRole("button", { name: "Clear" });
   await expect(clearSort).toBeVisible();
   await clearSort.click();
@@ -602,7 +594,6 @@ try {
   // last import — leads.
   await expect(recoSlot.locator(".order-table tbody tr").first()).toContainText("Tracker Batch Two");
 
-  // Master mute is persisted, so it survives a reload.
   // exact: true is required: Playwright name matching is substring + case-insensitive,
   // so "Mute audio" would also match "Unmute audio" and every assertion below would pass vacuously.
   const mute = page.getByRole("button", { name: "Mute audio", exact: true });
@@ -618,7 +609,6 @@ try {
   await expect(mute).toHaveAttribute("aria-pressed", "false");
   await expect.poll(async () => page.evaluate(() => window.localStorage.getItem("tracker.muted"))).toBe("0");
 
-  // Play scrape exposes the search-preference editor and writes it to disk.
   await openTracker(page, base, "#/pattern");
   const sidebarMode = page.getByRole("complementary", { name: "Agent panel" }).getByLabel("Scrape mode");
   await expect(sidebarMode).toBeEnabled();
@@ -698,7 +688,6 @@ try {
   await page.getByRole("button", { name: "Play scrape" }).click();
   await expect(page.locator(".ask").getByRole("heading", { name: "Start scrape?" })).toBeVisible();
   await expect(page.locator(".ask")).toContainText("Loading search preferences");
-  // The failure reason must be visible in the loading branch, not an endless spinner.
   await expect(page.locator(".ask").getByRole("alert")).toContainText("smoke criteria outage");
   await expect(page.locator(".ask").getByRole("button", { name: "Yes · scrape" })).toBeDisabled();
   await page.locator(".ask").getByRole("button", { name: "No" }).click();

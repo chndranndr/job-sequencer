@@ -8,7 +8,6 @@ import {
 } from "./pi.js";
 import type { TrajectoryRecorder } from "../shared.js";
 
-// ponytail: session pool max 8 jobs with 15-minute TTL; raise after heap and provider-session measurements.
 const defaultMaxEntries = 8;
 const defaultTtlMs = 15 * 60 * 1000;
 const defaultSweepIntervalMs = 60 * 1000;

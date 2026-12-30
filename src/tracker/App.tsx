@@ -118,7 +118,6 @@ export function TrackerApp() {
         if (!active) return;
         setCriteria(nextCriteria);
         setSavedCriteria(cloneProfile(nextCriteria));
-        // Keep the mode chosen in the sidebar while refreshing the other preferences.
         setSettings((current) => current && current.scrapeMode !== savedSettings?.scrapeMode
           ? { ...nextSettings, scrapeMode: current.scrapeMode }
           : nextSettings);
@@ -128,8 +127,6 @@ export function TrackerApp() {
       })
       .catch((caught) => {
         if (!active) return;
-        // The snapshots stay non-null here, so the load state is the only thing that can
-        // gate the scrape: without it a failed refresh would let stale preferences through.
         setPrefsError(caught instanceof Error ? caught.message : "Search preferences could not be loaded.");
         setPrefsLoad("failed");
       });
