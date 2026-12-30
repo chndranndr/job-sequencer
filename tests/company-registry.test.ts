@@ -1,4 +1,5 @@
-import test from "node:test";
+import test, { type TestContext } from "node:test";
+import { StatementSync } from "node:sqlite";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -7,6 +8,7 @@ import { join } from "node:path";
 import { buildServer } from "../src/server/app.js";
 import {
   decodeCsvBytes,
+  lookupVisaCategories,
   lookupVisaCategory,
   normalizeCompanyKey,
   parseConfirmedCompanies,
@@ -286,6 +288,42 @@ test("companies:import CLI validates arguments and imports JPX and confirmed CSV
   }
 });
 
+// Observe executions, not preparations: a single cached statement can still do N lookups.
+function recordRegistryReads(t: TestContext) {
+  const reads: unknown[][] = [];
+  for (const method of ["get", "all", "iterate"] as const) {
+    const execute = StatementSync.prototype[method];
+    t.mock.method(StatementSync.prototype, method, function (this: StatementSync, ...bindings: unknown[]) {
+      if (/\bSELECT\b/i.test(this.sourceSQL) && /\b(?:FROM|JOIN)\s+company_registry\b/i.test(this.sourceSQL)) {
+        reads.push(bindings);
+      }
+      return Reflect.apply(execute, this, bindings);
+    });
+  }
+  return reads;
+}
+
+function assertBatchedRegistryReads(reads: unknown[][], keys: string[]) {
+  assert.equal(reads.length, Math.ceil(keys.length / 500), "registry query executions");
+  assert.ok(reads.every((batch) => batch.length > 0 && batch.length <= 500), "bind 1–500 keys per execution");
+  assert.deepEqual(reads.flat().sort(), [...keys].sort(), "bind each requested normalized key exactly once");
+}
+
+test("registry lookups stay bounded at batch boundaries", (t) => {
+  const db = openDatabase(":memory:");
+  try {
+    const reads = recordRegistryReads(t);
+    for (const count of [0, 1, 499, 500, 501, 1000, 1001]) {
+      const keys = Array.from({ length: count }, (_, i) => `company${i}`);
+      reads.length = 0;
+      assert.deepEqual(lookupVisaCategories(db, keys), Array(count).fill(null));
+      assertBatchedRegistryReads(reads, keys);
+    }
+  } finally {
+    db.close();
+  }
+});
+
 test("job lists batch registry reads and preserve overrides, misses, aliases and fresh imports", (t) => {
   const db = openDatabase(":memory:");
   try {
@@ -300,19 +338,18 @@ test("job lists batch registry reads and preserve overrides, misses, aliases and
       { companyKey: "example0", name: "Example 0", category: 2, note: "override" },
       { companyKey: "example1099", name: "Example 1099", category: 1 },
     ], "2026-01-02");
-    const spy = t.mock.method(db, "prepare");
+    const reads = recordRegistryReads(t);
     const results = new Map(listJobs(db).map((job) => [job.company, job.visa_category]));
-    const registryReads = () => spy.mock.calls.filter(({ arguments: [sql] }) => /FROM company_registry/i.test(String(sql))).length;
-    assert.ok(registryReads() <= 3, `too many registry reads: ${registryReads()}`);
+    assertBatchedRegistryReads(reads, [...Array.from({ length: 1100 }, (_, i) => `example${i}`), "missing"]);
     assert.equal(results.size, companies.length);
     assert.deepEqual(results.get("Example 0, Inc."), { category: 2, basis: "user_confirmed", checkedAt: "2026-01-02", note: "override" });
     assert.deepEqual(results.get("Ｅｘａｍｐｌｅ ０"), results.get("Example 0, Inc."));
     assert.equal(results.get("Example 1099, Inc.")?.category, 1);
     assert.equal(results.get("Missing"), null);
     assert.equal(results.get("株式会社"), null);
-    spy.mock.resetCalls();
+    reads.length = 0;
     assert.deepEqual(listJobs(db, ["Archived"]), []);
-    assert.equal(registryReads(), 0);
+    assertBatchedRegistryReads(reads, []);
     replaceCompanyRegistry(db, "user_confirmed", []);
     assert.equal(listJobs(db).find((job) => job.company === "Example 0, Inc.")?.visa_category?.basis, "jpx_listed");
   } finally {
