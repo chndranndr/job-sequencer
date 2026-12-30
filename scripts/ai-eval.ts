@@ -2,8 +2,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-// ponytail: live eval starts with 10 anonymized fixtures; expand after failure categories stabilize.
-// ponytail: acceptance thresholds come from labeled fixtures, not one provider run.
 async function main() {
   if (process.env.LIVE_AI_EVAL !== "1") {
     console.error("Live provider eval is disabled. Set LIVE_AI_EVAL=1 to run scripts/ai-eval.ts.");

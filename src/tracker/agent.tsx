@@ -239,9 +239,6 @@ function ScrapeMode({ settings, disabled, onSettings, onError }: Pick<SearchPref
 }
 
 function SearchPreferences({ criteria, settings, ready, dirty, error, onCriteria, onSettings, onError, onSave, onRevert }: SearchPreferencePanel) {
-  // The error must render in this branch too: a failed GET leaves criteria null, and the
-  // normal error slot below is unreachable from the early return. Loading without a failure
-  // reason would otherwise look like an endless load.
   if (!criteria || !settings) return <div className="agent-prefs">
     <p className="empty">Loading search preferences…</p>
     {error && <p className="disk-settings-error" role="alert">{error}</p>}

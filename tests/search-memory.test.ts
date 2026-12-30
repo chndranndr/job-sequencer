@@ -240,7 +240,6 @@ test("compileSearchMemory excludes disabled-source history before recency bounds
 test("behavioral preference signals extract evidence from job stages and outcomes", () => {
   const db = openDatabase(":memory:");
 
-  // Add selected, interview, and offer jobs (positive)
   db.prepare(`
     INSERT INTO jobs(id, source_id, source, url, company, role, location, posting, score, rank_json, stage, first_seen_at, updated_at)
     VALUES ('job-1', 's-1', 'freehire', 'https://example.test/1', 'Acme', 'Platform Engineer', 'Singapore', 'Posting 1', 85, '{}', 'Selected', '2026-09-08T00:00:00Z', '2026-09-08T01:00:00Z'),
@@ -248,13 +247,11 @@ test("behavioral preference signals extract evidence from job stages and outcome
            ('job-3', 's-3', 'freehire', 'https://example.test/3', 'Gamma', 'Backend Engineer', 'Tokyo', 'Posting 3', 88, '{}', 'Interview', '2026-09-08T00:00:00Z', '2026-09-08T03:00:00Z')
   `).run();
 
-  // Add application outcome
   db.prepare(`
     INSERT INTO applications(job_id, outcome, updated_at)
     VALUES ('job-3', 'interview scheduled', '2026-09-08T03:30:00Z')
   `).run();
 
-  // Add discarded jobs (negative)
   db.prepare(`
     INSERT INTO jobs(id, source_id, source, url, company, role, location, posting, score, rank_json, stage, first_seen_at, updated_at)
     VALUES ('job-4', 's-4', 'linkedin', 'https://example.test/4', 'Delta', 'Sales Engineer', 'Singapore', 'Posting 4', 40, '{}', 'Discarded', '2026-09-08T00:00:00Z', '2026-09-08T04:00:00Z'),
@@ -276,7 +273,6 @@ test("behavioral preference signals extract evidence from job stages and outcome
 test("compileSearchMemory enforces strict bounds on size and entry counts", () => {
   const db = openDatabase(":memory:");
 
-  // Insert 50 attempts to test bounds
   for (let i = 0; i < 50; i++) {
     insertSearchAttempt(db, {
       id: `burst-${i}`,
@@ -439,7 +435,6 @@ test("deterministic two-run fixture: Run 2 receives useful memory compiled from 
     },
   });
 
-  // RUN 1: Execute through createAgentSearchExecutor
   let run1Tools: AgentSearchTools | undefined;
   const executorRun1 = createAgentSearchExecutor({
     db,
@@ -490,7 +485,6 @@ test("deterministic two-run fixture: Run 2 receives useful memory compiled from 
   });
 
   const attemptsAfterRun1 = listSearchAttempts(db);
-  // At least 3 attempts in db from run-1
   assert.ok(attemptsAfterRun1.some((a) => a.id === "run-1:search-1" && a.query === "platform engineer"));
   assert.ok(attemptsAfterRun1.some((a) => a.id === "run-1:search-2" && a.query === "legacy dev"));
   const persistedPlatformAttempt = listSearchAttempts(db).find(attempt => attempt.id === "run-1:search-1");
@@ -503,7 +497,6 @@ test("deterministic two-run fixture: Run 2 receives useful memory compiled from 
     { resultCount: 2, rawHits: 7, duplicateCount: 3 },
   );
 
-  // RUN 2: Execute new scrape run with same db
   let run2Tools: AgentSearchTools | undefined;
   let run2Prompt = "";
   const executorRun2 = createAgentSearchExecutor({
@@ -553,7 +546,6 @@ test("deterministic two-run fixture: Run 2 receives useful memory compiled from 
   assert.match(run2Prompt, /legacy dev/i);
   assert.doesNotMatch(run2Prompt, /HISTORICAL SEARCH MEMORY & OUTCOMES/i);
 
-  // Verify all search attempts across Run 1 and Run 2 exist without collision
   const allAttempts = listSearchAttempts(db);
   const run1Attempts = allAttempts.filter((a) => a.runId === "run-1");
   const run2Attempts = allAttempts.filter((a) => a.runId === "run-2");
@@ -568,7 +560,6 @@ test("deterministic two-run fixture: Run 2 receives useful memory compiled from 
 test("poor historical query is deprioritized but not permanently forbidden", async () => {
   const db = openDatabase(":memory:");
 
-  // Pre-seed a poor query attempt
   for (let i = 0; i < 3; i++) {
     insertSearchAttempt(db, {
       id: `poor-${i}`,

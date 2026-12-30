@@ -81,7 +81,6 @@ async function runTextSession(prompt: string, settings: Settings, signal: AbortS
   return text.trim();
 }
 
-// ponytail: fallback history remains 40 messages; replace with token-aware compaction after context-pressure evidence.
 const maxInterviewHistory = 40;
 
 export function boundedInterviewHistory(messages: readonly InterviewMessage[]) {
@@ -179,7 +178,6 @@ export const liveFollowUpExecutor: FollowUpExecutor = async (context) => runText
 
 export type TaskRunExecutor = (context: { jobId: string; payload: unknown; profile: string; settings: Settings; signal: AbortSignal; runId?: string; trajectory?: TrajectoryRecorder; onUsage?: (usage: PiRunUsage) => void }) => Promise<unknown>;
 
-/** One compact run wrapper for the two user-triggered text workflows. */
 export class TaskRunManager {
   private readonly coordinator: RunCoordinator;
 

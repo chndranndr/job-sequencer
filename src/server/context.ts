@@ -1,4 +1,3 @@
-// ponytail: external prompt projections use bounded fields; add token-aware packing after provider context limits are measured.
 const maxPromptFieldLength = 40_000;
 const maxPromptCollectionEntries = 100;
 const truncatedMarker = "\n[truncated]";

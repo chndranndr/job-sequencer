@@ -328,7 +328,6 @@ test("Tracker master mute, ORDER sample popup, and AGENT search preferences are 
   assert.match(sample, /export function SamplePopup/);
   assert.match(sample, /sample-popup-backdrop/);
   assert.match(sample, /document\.querySelector\("\.sample-dialog-backdrop"\)/);
-  // SampleDialog owns its Escape on window now; the old backdrop onKeyDown is gone.
   assert.match(sample, /if \(!open\) return;\s*\n\s*const onKey = \(event: KeyboardEvent\)/);
   assert.doesNotMatch(sample, /sample-dialog-backdrop" role="presentation" onKeyDown/);
   assert.match(order, /import \{ type OrderFocus \} from "\.\/hash\.js";/);
@@ -348,7 +347,6 @@ test("Tracker master mute, ORDER sample popup, and AGENT search preferences are 
   assert.match(app, /setPrefsLoad\("failed"\);/);
   assert.match(app, /function requestScrape\(\) \{\n    setPrefsLoad\("loading"\);\n    setPendingScrape\(true\);\n  \}/);
   assert.doesNotMatch(app, /onClick=\{\(\) => \{ setPendingScrape\(true\); navigate\("#\/pattern"\); \}\}/);
-  // The loading branch must surface the failure reason, not an endless load.
   assert.match(agent, /\{error && <p className="disk-settings-error" role="alert">\{error\}<\/p>\}/);
   assert.match(app, /function adoptSettings\(value: Settings\) \{/);
   assert.match(app, /onSettings=\{adoptSettings\}/);

@@ -21,7 +21,6 @@ export class StructuredOutputError extends Error {
   }
 }
 
-// ponytail: structured output gets 2 attempts; raise after eval shows unresolved repair failures above target.
 const defaultMaxAttempts = 2;
 
 function errorMessage(error: unknown) {

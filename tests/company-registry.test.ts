@@ -1,4 +1,5 @@
-import test from "node:test";
+import test, { type TestContext } from "node:test";
+import { StatementSync } from "node:sqlite";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -7,6 +8,7 @@ import { join } from "node:path";
 import { buildServer } from "../src/server/app.js";
 import {
   decodeCsvBytes,
+  lookupVisaCategories,
   lookupVisaCategory,
   normalizeCompanyKey,
   parseConfirmedCompanies,
@@ -170,7 +172,6 @@ test("replaceCompanyRegistry replaces only its own basis and user_confirmed wins
       note: "Override test",
     });
 
-    // Re-import JPX without Delisted Co.
     replaceCompanyRegistry(
       db,
       "jpx_listed",
@@ -210,7 +211,6 @@ test("GET /api/jobs and GET /api/jobs/:id attach visa_category at read time", as
       ],
     });
 
-    // Before registry import, all jobs have visa_category: null
     assert.equal(listJobs(db).every((job) => job.visa_category === null), true);
 
     replaceCompanyRegistry(db, "jpx_listed", [{ companyKey: "メルカリ", name: "株式会社メルカリ", category: 1, note: "" }], "2026-04-15T00:00:00.000Z");
@@ -285,5 +285,74 @@ test("companies:import CLI validates arguments and imports JPX and confirmed CSV
     }
   } finally {
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+// Observe executions, not preparations: a single cached statement can still do N lookups.
+function recordRegistryReads(t: TestContext) {
+  const reads: unknown[][] = [];
+  for (const method of ["get", "all", "iterate"] as const) {
+    const execute = StatementSync.prototype[method];
+    t.mock.method(StatementSync.prototype, method, function (this: StatementSync, ...bindings: unknown[]) {
+      if (/\bSELECT\b/i.test(this.sourceSQL) && /\b(?:FROM|JOIN)\s+company_registry\b/i.test(this.sourceSQL)) {
+        reads.push(bindings);
+      }
+      return Reflect.apply(execute, this, bindings);
+    });
+  }
+  return reads;
+}
+
+function assertBatchedRegistryReads(reads: unknown[][], keys: string[]) {
+  assert.equal(reads.length, Math.ceil(keys.length / 500), "registry query executions");
+  assert.ok(reads.every((batch) => batch.length > 0 && batch.length <= 500), "bind 1–500 keys per execution");
+  assert.deepEqual(reads.flat().sort(), [...keys].sort(), "bind each requested normalized key exactly once");
+}
+
+test("registry lookups stay bounded at batch boundaries", (t) => {
+  const db = openDatabase(":memory:");
+  try {
+    const reads = recordRegistryReads(t);
+    for (const count of [0, 1, 499, 500, 501, 1000, 1001]) {
+      const keys = Array.from({ length: count }, (_, i) => `company${i}`);
+      reads.length = 0;
+      assert.deepEqual(lookupVisaCategories(db, keys), Array(count).fill(null));
+      assertBatchedRegistryReads(reads, keys);
+    }
+  } finally {
+    db.close();
+  }
+});
+
+test("job lists batch registry reads and preserve overrides, misses, aliases and fresh imports", (t) => {
+  const db = openDatabase(":memory:");
+  try {
+    const insert = db.prepare(`INSERT INTO jobs
+      (id,source_id,source,url,company,role,posting,score,rank_json,stage,first_seen_at,updated_at)
+      VALUES(?,?,'fixture',?,?,'Engineer','Offline fixture',80,'{}','Recommended','2026-01-01','2026-01-01')`);
+    const companies = Array.from({ length: 1100 }, (_, i) => `Example ${i}, Inc.`);
+    companies.push("Ｅｘａｍｐｌｅ ０", "株式会社", "Missing");
+    companies.forEach((company, i) => insert.run(String(i), String(i), `https://example.test/${i}`, company));
+    replaceCompanyRegistry(db, "jpx_listed", [{ companyKey: "example0", name: "Example 0", category: 1 }], "2026-01-01");
+    replaceCompanyRegistry(db, "user_confirmed", [
+      { companyKey: "example0", name: "Example 0", category: 2, note: "override" },
+      { companyKey: "example1099", name: "Example 1099", category: 1 },
+    ], "2026-01-02");
+    const reads = recordRegistryReads(t);
+    const results = new Map(listJobs(db).map((job) => [job.company, job.visa_category]));
+    assertBatchedRegistryReads(reads, [...Array.from({ length: 1100 }, (_, i) => `example${i}`), "missing"]);
+    assert.equal(results.size, companies.length);
+    assert.deepEqual(results.get("Example 0, Inc."), { category: 2, basis: "user_confirmed", checkedAt: "2026-01-02", note: "override" });
+    assert.deepEqual(results.get("Ｅｘａｍｐｌｅ ０"), results.get("Example 0, Inc."));
+    assert.equal(results.get("Example 1099, Inc.")?.category, 1);
+    assert.equal(results.get("Missing"), null);
+    assert.equal(results.get("株式会社"), null);
+    reads.length = 0;
+    assert.deepEqual(listJobs(db, ["Archived"]), []);
+    assertBatchedRegistryReads(reads, []);
+    replaceCompanyRegistry(db, "user_confirmed", []);
+    assert.equal(listJobs(db).find((job) => job.company === "Example 0, Inc.")?.visa_category?.basis, "jpx_listed");
+  } finally {
+    db.close();
   }
 });
